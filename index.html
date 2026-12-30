@@ -176,6 +176,26 @@
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
       gap: 6px; margin-bottom: 6px; font-size: 12px; color: var(--muted);
     }
+    .week-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 12px;
+    }
+    .day-pill {
+      text-align: center; padding: 8px 4px; border-radius: 10px;
+      background: var(--card-alt); border: 1px solid var(--border); font-size: 11px; color: var(--muted);
+    }
+    .day-pill strong { display: block; font-size: 12px; color: #e2e8f0; margin-bottom: 2px; }
+    .day-pill.done {
+      background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.55); color: #34d399;
+    }
+    .day-pill.done strong { color: #6ee7b7; }
+    .day-pill.today { border-color: #6366f1; box-shadow: 0 0 0 1px rgba(99,102,241,0.4); }
+    .bar-fill.amber { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .bar-fill.cyan { background: linear-gradient(90deg, #0891b2, #22d3ee); }
+    .overload-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 10px; border-radius: 9px; background: var(--card-alt);
+      border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px;
+    }
     .chart-svg { width: 100%; height: auto; display: block; }
 
     /* Bottom Navigation */
@@ -332,6 +352,19 @@
           </div>
           <button id="btnGymSubmit" class="btn btn-block" type="submit">+ Guardar Entrenamiento</button>
         </form>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <h3 style="margin:0;">Control de Rutina Semanal</h3>
+          <span id="routineVerdict" class="badge">Sin datos</span>
+        </div>
+        <div id="routineWeekSub" class="item-sub">Días entrenados esta semana (Lun–Vie)</div>
+        <div id="routineWeekGrid" class="week-grid"></div>
+        <div style="font-size:12px;font-weight:600;color:#cbd5e1;margin:8px 0 6px;">Series últimos 7 días vs. meta óptima</div>
+        <div id="routineVolBars"></div>
+        <div style="font-size:12px;font-weight:600;color:#cbd5e1;margin:12px 0 6px;">Sobrecarga Progresiva (última vs. anterior)</div>
+        <div id="routineOverload"></div>
       </div>
 
       <div class="card">
@@ -1271,6 +1304,158 @@
     }
     document.getElementById('gymChartSel').addEventListener('change', renderGymChart);
 
+    // ==================== CONTROL DE RUTINA SEMANAL ====================
+    const WEEKLY_SET_TARGETS = {
+      'Pecho': [10, 14],
+      'Espalda': [10, 14],
+      'Piernas': [12, 16],
+      'Hombros': [8, 12],
+      'Brazos': [8, 12],
+      'Core': [6, 10]
+    };
+
+    function parseLocalDate(iso) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '').trim());
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function renderRoutineHealth() {
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const dow = todayMidnight.getDay(); // 0=Dom, 1=Lun .. 6=Sab
+      const mondayOffset = dow === 0 ? -6 : 1 - dow;
+      const monday = new Date(todayMidnight);
+      monday.setDate(todayMidnight.getDate() + mondayOffset);
+
+      // 1. Semáforo Lun-Vie de la semana actual
+      const dayLabels = [
+        { k: 0, d: 'Lun', s: 'Torso 1' },
+        { k: 1, d: 'Mar', s: 'Pierna 1' },
+        { k: 2, d: 'Mié', s: 'Comp.' },
+        { k: 3, d: 'Jue', s: 'Torso 2' },
+        { k: 4, d: 'Vie', s: 'Pierna 2' }
+      ];
+      const trainedDays = new Set();
+      data.Entrenamientos.forEach(x => {
+        const dt = parseLocalDate(x.Fecha);
+        if (!dt) return;
+        const diff = Math.round((dt - monday) / 86400000);
+        if (diff >= 0 && diff <= 4) trainedDays.add(diff);
+      });
+
+      const todayIdx = Math.round((todayMidnight - monday) / 86400000);
+      document.getElementById('routineWeekGrid').innerHTML = dayLabels.map(item => {
+        const isDone = trainedDays.has(item.k);
+        const isToday = item.k === todayIdx;
+        return `
+          <div class="day-pill ${isDone ? 'done' : ''} ${isToday ? 'today' : ''}">
+            <strong>${item.d}</strong>
+            <span>${item.s}</span>
+            <div style="margin-top:3px;font-size:12px;">${isDone ? '✅' : (item.k < todayIdx ? '—' : '·')}</div>
+          </div>
+        `;
+      }).join('');
+
+      const daysDone = trainedDays.size;
+      const expectedSoFar = Math.min(5, Math.max(1, todayIdx + 1));
+      document.getElementById('routineWeekSub').textContent = `${daysDone} / 5 días cumplidos esta semana`;
+
+      // 2. Series últimos 7 días por grupo muscular
+      const sevenDaysAgo = new Date(todayMidnight);
+      sevenDaysAgo.setDate(todayMidnight.getDate() - 6);
+      const setsByMuscle = {};
+      Object.keys(WEEKLY_SET_TARGETS).forEach(m => { setsByMuscle[m] = 0; });
+
+      data.Entrenamientos.forEach(x => {
+        const dt = parseLocalDate(x.Fecha);
+        if (!dt || dt < sevenDaysAgo) return;
+        const m = String(x.Grupo_Muscular || '').trim();
+        if (setsByMuscle.hasOwnProperty(m)) {
+          setsByMuscle[m] += Math.round(parseNum(x.Series));
+        }
+      });
+
+      let optimalCount = 0;
+      document.getElementById('routineVolBars').innerHTML = Object.entries(WEEKLY_SET_TARGETS).map(([m, [minS, maxS]]) => {
+        const cur = setsByMuscle[m] || 0;
+        let cls = 'amber', tag = 'Bajo';
+        if (cur >= minS && cur <= maxS) { cls = 'green'; tag = 'Óptimo'; optimalCount++; }
+        else if (cur > maxS) { cls = 'cyan'; tag = 'Alto'; optimalCount++; }
+        const pct = Math.min(100, Math.round((cur / maxS) * 100));
+        return `
+          <div class="bar-row">
+            <div class="bar-head">
+              <span>${m} <span style="color:#94a3b8;font-size:11px;">(meta ${minS}–${maxS})</span></span>
+              <strong>${cur} series · <span style="color:${cls === 'green' ? '#34d399' : cls === 'cyan' ? '#22d3ee' : '#fbbf24'};">${tag}</span></strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill ${cls}" style="width:${Math.max(cur > 0 ? 6 : 0, pct)}%"></div></div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. Sobrecarga progresiva: comparar última sesión vs anterior por ejercicio
+      const byEx = {};
+      data.Entrenamientos.forEach(x => {
+        const ex = String(x.Ejercicio || '').trim();
+        const f = String(x.Fecha || '').slice(0, 10);
+        if (!ex || !f) return;
+        if (!byEx[ex]) byEx[ex] = {};
+        const w = parseNum(x.Peso_Kg);
+        const v = parseNum(x.Volumen_Total);
+        if (!byEx[ex][f]) byEx[ex][f] = { w: 0, v: 0 };
+        byEx[ex][f].w = Math.max(byEx[ex][f].w, w);
+        byEx[ex][f].v += v;
+      });
+
+      const progRows = [];
+      let upCount = 0;
+      Object.entries(byEx).forEach(([ex, dateMap]) => {
+        const dates = Object.keys(dateMap).sort();
+        if (dates.length < 2) return;
+        const lastD = dates[dates.length - 1];
+        const prevD = dates[dates.length - 2];
+        const last = dateMap[lastD];
+        const prev = dateMap[prevD];
+        const dw = Math.round((last.w - prev.w) * 10) / 10;
+        const dv = Math.round(last.v - prev.v);
+        let status = 'Mantenido', badgeCls = 'badge-amber', detail = `${last.w} kg`;
+        if (dw > 0) { status = `Subiendo +${dw} kg`; badgeCls = 'badge-green'; upCount++; }
+        else if (dw === 0 && dv > 0) { status = `Más vol. (+${dv} kg)`; badgeCls = 'badge-green'; upCount++; }
+        else if (dw < 0 || dv < 0) { status = dw < 0 ? `${dw} kg` : 'Menos vol.'; badgeCls = 'badge-red'; }
+        progRows.push({ ex, lastD, status, badgeCls, detail });
+      });
+      progRows.sort((a, b) => b.lastD.localeCompare(a.lastD));
+
+      document.getElementById('routineOverload').innerHTML = progRows.length
+        ? progRows.slice(0, 6).map(r => `
+            <div class="overload-row">
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:600;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(r.ex)}</div>
+                <div class="item-sub" style="margin:0;">Último: ${escHtml(r.lastD)} · ${escHtml(r.detail)}</div>
+              </div>
+              <span class="badge ${r.badgeCls}" style="margin:0;white-space:nowrap;">${escHtml(r.status)}</span>
+            </div>
+          `).join('')
+        : '<div class="item-sub">Cuando repitas un ejercicio en 2 fechas distintas, acá vas a ver si venís subiendo peso o volumen.</div>';
+
+      // Veredicto general
+      const vEl = document.getElementById('routineVerdict');
+      if (data.Entrenamientos.length === 0) {
+        vEl.textContent = 'Sin datos'; vEl.className = 'badge';
+      } else if (daysDone >= expectedSoFar || optimalCount >= 4) {
+        vEl.textContent = upCount > 0 ? 'Progresando bien' : 'Rutina al día';
+        vEl.className = 'badge badge-green';
+      } else if (daysDone > 0) {
+        vEl.textContent = 'En marcha';
+        vEl.className = 'badge badge-amber';
+      } else {
+        vEl.textContent = 'Semana sin cargar';
+        vEl.className = 'badge badge-red';
+      }
+    }
+
+
     // ==================== HELPER BORRAR REGISTRO ====================
     function deleteRecord(sheet, idField, idVal, label) {
       if (!confirm(`¿Eliminar ${label}?`)) return;
@@ -1359,7 +1544,8 @@
           }).join('')
         : '<div class="item-sub">Sin posiciones registradas todavía.</div>';
 
-      // Gráfico evolución Gym
+      // Control semanal + Gráfico evolución Gym
+      renderRoutineHealth();
       renderGymChart();
 
       // Lista Gym (con editar y borrar)
