@@ -191,6 +191,14 @@
     .day-pill.today { border-color: #6366f1; box-shadow: 0 0 0 1px rgba(99,102,241,0.4); }
     .bar-fill.amber { background: linear-gradient(90deg, #d97706, #fbbf24); }
     .bar-fill.cyan { background: linear-gradient(90deg, #0891b2, #22d3ee); }
+    .hab-dots { display: flex; gap: 4px; align-items: center; margin-top: 5px; }
+    .hab-dot {
+      width: 18px; height: 18px; border-radius: 5px; font-size: 9px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      background: #1e293b; border: 1px solid #334155; color: #64748b;
+    }
+    .hab-dot.on { background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #6ee7b7; }
+    .hab-dot.today { border-color: #818cf8; }
     .overload-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       padding: 7px 10px; border-radius: 9px; background: var(--card-alt);
@@ -465,6 +473,17 @@
       <div class="card">
         <h2>Check Diario de Hábitos</h2>
         <div id="listHabitos"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <h3 style="margin:0;">Consistencia de Hábitos (7 días)</h3>
+          <span id="habVerdict" class="badge">Sin datos</span>
+        </div>
+        <div id="habWeekSub" class="item-sub">Cumplimiento diario de los últimos 7 días</div>
+        <div id="habBarChart" class="chart-box"></div>
+        <div style="font-size:12px;font-weight:600;color:#cbd5e1;margin:12px 0 6px;">Racha y mapa por hábito</div>
+        <div id="habStreakList"></div>
       </div>
 
       <div class="card">
@@ -1456,6 +1475,121 @@
     }
 
 
+    // ==================== CONTROL DE HÁBITOS (7 DÍAS + RACHAS) ====================
+    function isoOffset(daysAgo) {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      const tz = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - tz).toISOString().slice(0, 10);
+    }
+
+    function renderHabitsHealth() {
+      const vEl = document.getElementById('habVerdict');
+      const subEl = document.getElementById('habWeekSub');
+      const chartEl = document.getElementById('habBarChart');
+      const listEl = document.getElementById('habStreakList');
+      const totalHabs = data.Habitos.length;
+
+      if (!totalHabs) {
+        vEl.textContent = 'Sin hábitos'; vEl.className = 'badge';
+        subEl.textContent = 'Creá tu primer hábito abajo para seguir tu racha.';
+        chartEl.innerHTML = '<div class="item-sub">Sin datos todavía.</div>';
+        listEl.innerHTML = '';
+        return;
+      }
+
+      const dowLetters = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const iso = isoOffset(i);
+        const dt = parseLocalDate(iso);
+        days.push({ iso, letter: dt ? dowLetters[dt.getDay()] : '·', isToday: i === 0 });
+      }
+
+      // Set de registros cumplidos: `${ID_Habito}|${Fecha}`
+      const doneSet = new Set();
+      data.Registro_Habitos.forEach(r => {
+        if (String(r.Cumplido).toUpperCase().trim() === 'TRUE') {
+          doneSet.add(`${String(r.ID_Habito).trim()}|${String(r.Fecha).trim().slice(0, 10)}`);
+        }
+      });
+
+      // Conteo diario de los últimos 7 días
+      let totalChecks7 = 0;
+      const dailyCounts = days.map(d => {
+        let c = 0;
+        data.Habitos.forEach(h => {
+          if (doneSet.has(`${h.ID_Habito}|${d.iso}`)) c++;
+        });
+        totalChecks7 += c;
+        return { ...d, count: c, pct: Math.round((c / totalHabs) * 100) };
+      });
+
+      const overallPct = Math.round((totalChecks7 / (totalHabs * 7)) * 100);
+      subEl.textContent = `${totalChecks7} / ${totalHabs * 7} checks completados en los últimos 7 días (${overallPct}%)`;
+
+      if (overallPct >= 80) { vEl.textContent = `${overallPct}% · Excelente`; vEl.className = 'badge badge-green'; }
+      else if (overallPct >= 50) { vEl.textContent = `${overallPct}% · En ritmo`; vEl.className = 'badge badge-amber'; }
+      else { vEl.textContent = `${overallPct}% · A retomar`; vEl.className = 'badge badge-red'; }
+
+      // Gráfico de barras SVG (últimos 7 días)
+      const W = 340, H = 128, padL = 10, padR = 10, padT = 20, padB = 26;
+      const step = (W - padL - padR) / dailyCounts.length;
+      const bw = Math.min(30, step - 10);
+      const bars = dailyCounts.map((d, i) => {
+        const bh = Math.max(4, (d.count / totalHabs) * (H - padT - padB));
+        const cx = padL + step * i + step / 2;
+        const x = cx - bw / 2;
+        const y = H - padB - bh;
+        const fill = d.count === totalHabs ? '#10b981' : (d.count > 0 ? '#6366f1' : '#334155');
+        return `
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="${fill}" />
+          <text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="9">${d.count}/${totalHabs}</text>
+          <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${d.isToday ? '#a5b4fc' : '#94a3b8'}" font-weight="${d.isToday ? '700' : '400'}" font-size="9.5">${d.letter}</text>
+        `;
+      }).join('');
+
+      chartEl.innerHTML = `
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}">
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#334155" stroke-width="1" />
+          ${bars}
+        </svg>
+      `;
+
+      // Mapa de 7 días + racha actual por hábito
+      listEl.innerHTML = data.Habitos.map(h => {
+        let streak = 0;
+        for (let k = 0; k < 60; k++) {
+          const iso = isoOffset(k);
+          if (doneSet.has(`${h.ID_Habito}|${iso}`)) {
+            streak++;
+          } else {
+            if (k === 0) continue; // Si todavía no lo marcó hoy, cuenta la racha hasta ayer
+            break;
+          }
+        }
+        let done7 = 0;
+        const dots = days.map(d => {
+          const on = doneSet.has(`${h.ID_Habito}|${d.iso}`);
+          if (on) done7++;
+          return `<span class="hab-dot ${on ? 'on' : ''} ${d.isToday ? 'today' : ''}" title="${d.iso}">${d.letter}</span>`;
+        }).join('');
+
+        return `
+          <div class="overload-row" style="align-items:flex-start;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:600;color:#f8fafc;">${escHtml(h.Nombre_Habito)}</div>
+              <div class="hab-dots">${dots}</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0;">
+              <span class="badge ${streak >= 3 ? 'badge-green' : (streak > 0 ? 'badge-amber' : '')}" style="margin:0;">🔥 ${streak}d</span>
+              <div class="item-sub" style="margin-top:3px;">${done7}/7 días</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     // ==================== HELPER BORRAR REGISTRO ====================
     function deleteRecord(sheet, idField, idVal, label) {
       if (!confirm(`¿Eliminar ${label}?`)) return;
@@ -1547,6 +1681,7 @@
       // Control semanal + Gráfico evolución Gym
       renderRoutineHealth();
       renderGymChart();
+      renderHabitsHealth();
 
       // Lista Gym (con editar y borrar)
       const gymEl = document.getElementById('listGym');
