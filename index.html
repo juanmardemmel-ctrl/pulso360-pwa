@@ -278,7 +278,7 @@
             </div>
             <div>
               <label for="gymPeso">Peso (kg)</label>
-              <input id="gymPeso" type="number" min="0" step="0.5" value="60" required />
+              <input id="gymPeso" type="number" min="0" step="any" value="60" required />
             </div>
           </div>
 
@@ -318,7 +318,7 @@
           <input id="expConcepto" type="text" required placeholder="Ej. Supermercado / Cuota Gym" />
 
           <label for="expMonto">Monto de contado ($)</label>
-          <input id="expMonto" type="number" min="1" step="100" required placeholder="15000" />
+          <input id="expMonto" type="number" min="0.01" step="any" required placeholder="15000" />
 
           <label>Medio de Pago</label>
           <div id="expMedioChips" class="chip-group"></div>
@@ -327,7 +327,7 @@
             <label>Cantidad de Cuotas</label>
             <div id="expCuotasChips" class="chip-group"></div>
             <label for="expInteres">Interés Total (%)</label>
-            <input id="expInteres" type="number" min="0" step="0.5" value="0" />
+            <input id="expInteres" type="number" min="0" step="any" value="0" />
           </div>
 
           <div class="preview-box">
@@ -430,11 +430,11 @@
           <div class="row-2">
             <div>
               <label for="invCant">Cantidad</label>
-              <input id="invCant" type="number" min="0.01" step="0.01" value="1" required />
+              <input id="invCant" type="number" min="0.0001" step="any" value="1" required />
             </div>
             <div>
               <label for="invPrecio">Precio Compra</label>
-              <input id="invPrecio" type="number" min="0.01" step="0.01" required />
+              <input id="invPrecio" type="number" min="0.0001" step="any" required />
             </div>
           </div>
           <button class="btn btn-block" style="margin-top:12px;" type="submit">+ Guardar Operación</button>
@@ -445,7 +445,7 @@
         <h3>Actualizar Cotización de Activo</h3>
         <div class="row-2">
           <select id="updActivoSel"></select>
-          <input id="updCotizacion" type="number" min="0.01" step="0.01" placeholder="Nuevo precio" />
+          <input id="updCotizacion" type="number" min="0.0001" step="any" placeholder="Nuevo precio" />
         </div>
         <button id="btnUpdPrecio" class="btn btn-secondary btn-block" style="margin-top:8px;" type="button">Actualizar Precio</button>
       </div>
@@ -473,7 +473,7 @@
             </div>
             <div>
               <label for="actCot">Cotización</label>
-              <input id="actCot" type="number" min="0.01" step="0.01" value="1000" required />
+              <input id="actCot" type="number" min="0.0001" step="any" value="1000" required />
             </div>
           </div>
           <button class="btn btn-secondary btn-block" style="margin-top:10px;" type="submit">+ Agregar Activo</button>
@@ -793,7 +793,9 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: 'scan_receipt', pin: cfg.pin, imageBase64: b64, mimeType: 'image/jpeg' })
         });
-        const json = await res.json();
+        const rawTxt = await res.text();
+        let json;
+        try { json = JSON.parse(rawTxt); } catch (e) { showToast('Apps Script devolvió respuesta inválida. Revisá la implementación.'); return; }
         if (!json.ok || !json.data) { showToast(json.error || 'No se pudo leer el ticket'); return; }
         const r = json.data;
         if (r.fecha && /^\d{4}-\d{2}-\d{2}$/.test(r.fecha)) document.getElementById('expFecha').value = r.fecha;
@@ -804,7 +806,7 @@
         refreshAllChips(); updateExpPreview();
         showToast('Ticket cargado. Revisá y tocá Guardar Gasto.');
       } catch (err) {
-        showToast('Error al escanear el ticket.');
+        showToast('Error al escanear: ' + (err && err.message ? err.message : 'revisá tu conexión'));
       }
     });
 
