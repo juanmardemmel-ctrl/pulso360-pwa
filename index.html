@@ -3,34 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#090b0f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pulso 360 — PWA Offline</title>
+  <title>JM 360 — Gestión Personal</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-alt: #0b1220;
-      --border: #334155;
+      --bg: #090b0f;
+      --card: #11151d;
+      --card-alt: #0c0f15;
+      --border: #222938;
       --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #4f46e5;
-      --primary-hover: #6366f1;
+      --muted: #8b95a7;
+      --primary: #d4af37;
+      --primary-hover: #e5c158;
       --green: #10b981;
       --red: #f43f5e;
-      --amber: #f59e0b;
-      --cyan: #06b6d4;
+      --amber: #eab308;
+      --cyan: #14b8a6;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
+      background: radial-gradient(circle at 18% -10%, rgba(212, 175, 55, 0.08), transparent 45%), radial-gradient(circle at 90% 0%, rgba(16, 185, 129, 0.07), transparent 40%), var(--bg);
       color: var(--text);
+      font-variant-numeric: tabular-nums;
       min-height: 100vh;
       padding-bottom: 24px;
       -webkit-tap-highlight-color: transparent;
@@ -39,7 +40,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(15, 23, 42, 0.96);
+      background: rgba(9, 11, 15, 0.92);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
@@ -55,10 +56,18 @@
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-icon {
-      width: 34px; height: 34px; border-radius: 10px;
-      background: linear-gradient(135deg, #4f46e5, #10b981);
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 13px; color: #fff;
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(145deg, #161c27, #080a0f);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      box-shadow: 0 2px 10px rgba(212, 175, 55, 0.14);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-weight: 700; font-size: 13px; line-height: 1; color: #f3d67a;
+      flex-shrink: 0;
+    }
+    .brand-icon small {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 7px; letter-spacing: 0.14em; color: #10b981; margin-top: 1px;
     }
     .brand h1 { margin: 0; font-size: 16px; line-height: 1.1; }
     .status-pill {
@@ -69,8 +78,9 @@
     .status-pill.pending { background: rgba(99, 102, 241, 0.25); color: #a5b4fc; }
     .header-actions { display: flex; gap: 6px; }
     .btn {
-      border: none; border-radius: 10px; padding: 9px 13px; font-size: 13px; font-weight: 600;
-      cursor: pointer; background: var(--primary); color: #fff; transition: opacity .15s;
+      border: none; border-radius: 10px; padding: 9px 13px; font-size: 13px; font-weight: 700;
+      cursor: pointer; background: linear-gradient(135deg, #e5c158, #c49b27); color: #090b0f;
+      transition: opacity .15s, transform .1s;
     }
     .btn:active { opacity: 0.85; }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
@@ -79,8 +89,8 @@
       background: #1e293b; color: #cbd5e1; cursor: pointer;
     }
     .btn-icon.del { color: #fda4af; border-color: rgba(244, 63, 94, 0.35); background: rgba(244, 63, 94, 0.1); }
-    .btn-secondary { background: #334155; color: #e2e8f0; }
-    .btn-green { background: #059669; color: #fff; }
+    .btn-secondary { background: #1c2230; color: #e2e8f0; border: 1px solid #2b3447; }
+    .btn-green { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
     .btn-block { width: 100%; padding: 11px; font-size: 14px; }
 
     main { max-width: 720px; margin: 0 auto; padding: 14px 16px; }
@@ -88,11 +98,12 @@
     .tab-panel.active { display: block; }
 
     .card {
-      background: var(--card);
+      background: linear-gradient(180deg, #141923, #0f131b);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
+      border-radius: 16px;
+      padding: 15px;
       margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     }
     .card h2 { margin: 0 0 10px 0; font-size: 15px; }
     .card h3 { margin: 0 0 8px 0; font-size: 14px; color: #cbd5e1; }
@@ -104,10 +115,11 @@
       margin-bottom: 14px;
     }
     .kpi {
-      background: var(--card);
+      background: linear-gradient(180deg, #151b26, #0f131b);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
+      border-radius: 15px;
+      padding: 13px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
     }
     .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
@@ -129,7 +141,7 @@
       padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border);
       background: var(--card-alt); color: #cbd5e1; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .chip.selected { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .chip.selected { background: linear-gradient(135deg, #e5c158, #c49b27); border-color: #e5c158; color: #090b0f; }
     .chip.ex-chip { font-weight: 500; font-size: 11.5px; padding: 6px 9px; border-color: #3b4b63; }
     .chip.ex-chip.selected { background: #059669; border-color: #059669; color: #fff; }
 
@@ -157,7 +169,7 @@
     }
     .preview-box {
       margin: 10px 0; padding: 10px 12px; border-radius: 10px;
-      background: rgba(79, 70, 229, 0.14); border: 1px solid rgba(99, 102, 241, 0.35);
+      background: rgba(212, 175, 55, 0.09); border: 1px solid rgba(212, 175, 55, 0.32);
       font-size: 13px; display: flex; justify-content: space-between; align-items: center;
     }
     .hidden { display: none !important; }
@@ -165,7 +177,7 @@
     .bar-row { margin-bottom: 8px; }
     .bar-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
     .bar-track { height: 8px; background: var(--card-alt); border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: linear-gradient(90deg, #4f46e5, #06b6d4); border-radius: 999px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #d4af37, #10b981); border-radius: 999px; }
     .bar-fill.green { background: linear-gradient(90deg, #059669, #34d399); }
 
     .chart-box {
@@ -241,7 +253,7 @@
     .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
       position: fixed; top: 0; left: 0; bottom: 0; width: 265px; max-width: 82vw; z-index: 50;
-      background: #0b1220; border-right: 1px solid var(--border);
+      background: #090b0f; border-right: 1px solid var(--border);
       padding: 16px 12px; display: flex; flex-direction: column; gap: 6px;
       transform: translateX(-100%); transition: transform .22s ease;
       box-shadow: 8px 0 32px rgba(0, 0, 0, 0.55);
@@ -258,7 +270,7 @@
     }
     .drawer-item:hover { background: rgba(51, 65, 85, 0.45); }
     .drawer-item.active {
-      background: rgba(79, 70, 229, 0.22); border-color: rgba(99, 102, 241, 0.45); color: #fff;
+      background: rgba(212, 175, 55, 0.14); border-color: rgba(212, 175, 55, 0.45); color: #f5df98;
     }
     details.manual-box {
       margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;
@@ -299,9 +311,9 @@
     <div class="header-inner">
       <div class="brand">
         <button id="btnMenuOpen" class="menu-btn" type="button" aria-label="Abrir menú">☰</button>
-        <div class="brand-icon">P360</div>
+        <div class="brand-icon">JM<small>360</small></div>
         <div>
-          <h1>Pulso 360 <span id="activeTabLabel" style="font-size:12px;font-weight:500;color:#94a3b8;">· Resumen</span></h1>
+          <h1>JM 360 <span id="activeTabLabel" style="font-size:12px;font-weight:500;color:#94a3b8;">· Resumen</span></h1>
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <span id="syncStatus" class="status-pill">Modo Local</span>
             <span id="mepPill" class="status-pill" style="background:rgba(6,182,212,0.16);color:#22d3ee;">MEP --</span>
@@ -474,7 +486,7 @@
           <label>Medio de Pago</label>
           <div id="expMedioChips" class="chip-group"></div>
 
-          <div id="creditBox" class="hidden" style="margin-top:10px; padding:10px; border:1px solid #4f46e5; border-radius:10px;">
+          <div id="creditBox" class="hidden" style="margin-top:10px; padding:10px; border:1px solid rgba(212,175,55,0.45); border-radius:10px;">
             <label>Cantidad de Cuotas</label>
             <div id="expCuotasChips" class="chip-group"></div>
             <label for="expInteres">Interés Total (%)</label>
@@ -690,8 +702,8 @@
   <aside id="sideDrawer" class="drawer" aria-label="Menú principal">
     <div class="drawer-head">
       <div style="display:flex;align-items:center;gap:8px;">
-        <div class="brand-icon" style="width:28px;height:28px;font-size:11px;">P360</div>
-        <strong style="font-size:15px;">Pulso 360</strong>
+        <div class="brand-icon" style="width:30px;height:30px;font-size:11px;">JM<small style="font-size:6px;">360</small></div>
+        <strong style="font-size:15px;color:#f5df98;">JM 360</strong>
       </div>
       <button id="btnMenuClose" class="btn-icon" type="button" aria-label="Cerrar menú">✕</button>
     </div>
@@ -910,7 +922,7 @@
       const pill = document.getElementById('mepPill');
       if (btn) {
         btn.textContent = displayCurrency === 'USD' ? 'USD' : 'ARS';
-        btn.style.background = displayCurrency === 'USD' ? '#0891b2' : '#334155';
+        btn.style.background = displayCurrency === 'USD' ? '#10b981' : '#1c2230';
         btn.style.color = '#fff';
       }
       if (pill) {
@@ -1535,7 +1547,7 @@
           ? (val >= 1000 ? `U$${(val / 1000).toFixed(1)}k` : `U$${Math.round(val)}`)
           : (val >= 1000 ? `$${Math.round(val / 1000)}k` : `$${Math.round(val)}`);
         return `
-          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="#6366f1" />
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="#d4af37" />
           <text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="9">${shortVal}</text>
           <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#94a3b8" font-size="9">${k.slice(5)}/${k.slice(2, 4)}</text>
         `;

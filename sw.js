@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulso360-pwa-v10';
+const CACHE_NAME = 'jm360-pwa-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -22,7 +22,6 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first with offline cache fallback: updates appear automatically when online
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);

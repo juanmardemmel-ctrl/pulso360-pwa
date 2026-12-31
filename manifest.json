@@ -1,12 +1,13 @@
 {
-  "name": "Pulso 360 — Gestión Personal",
-  "short_name": "Pulso 360",
-  "description": "Seguimiento offline de Gimnasio, Gastos, Agenda, Hábitos e Inversiones sincronizado con Google Sheets",
+  "name": "JM 360 — Gestión Personal",
+  "short_name": "JM 360",
+  "description": "Gestión integral offline de gimnasio, gastos, agenda, hábitos e inversiones.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
-  "orientation": "portrait-primary",
+  "orientation": "portrait",
+  "background_color": "#090b0f",
+  "theme_color": "#090b0f",
   "icons": [
     {
       "src": "./icon.svg",
