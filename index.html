@@ -315,6 +315,23 @@
       padding: 8px 12px; margin-bottom: 12px;
     }
     .timer-val { font-family: monospace; font-size: 18px; font-weight: 700; color: #34d399; }
+    .desk-grid { display: block; }
+    .desk-col { min-width: 0; }
+    @media (min-width: 960px) {
+      .header-inner { max-width: 1380px; padding: 0 8px; }
+      main { max-width: 1380px; padding: 20px 24px; }
+      .kpi-grid { grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 18px; }
+      .kpi-wide { grid-column: auto; }
+      .kpi-val { font-size: 22px; }
+      .desk-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .desk-grid.eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .card { padding: 18px; margin-bottom: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -376,6 +393,8 @@
         </div>
       </div>
 
+      <div class="desk-grid eq">
+        <div class="desk-col">
       <div class="card">
         <h2>Gastos por Categoría y Presupuesto</h2>
         <div id="catBars"></div>
@@ -387,6 +406,8 @@
         </details>
       </div>
 
+        </div>
+        <div class="desk-col">
       <div class="card">
         <h2>Evolución Mensual de Gastos</h2>
         <div id="monthlyExpChart" class="chart-box"></div>
@@ -396,10 +417,14 @@
         <h2>Composición de Cartera</h2>
         <div id="invBars"></div>
       </div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== TAB 2: GIMNASIO ==================== -->
     <section id="tab-gym" class="tab-panel">
+      <div class="desk-grid">
+        <div class="desk-col">
       <div class="timer-bar">
         <span>Descanso: <strong id="timerDisplay" class="timer-val">01:30</strong></span>
         <div>
@@ -454,6 +479,8 @@
         </form>
       </div>
 
+        </div>
+        <div class="desk-col">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
           <h3 style="margin:0;">Control de Rutina Semanal</h3>
@@ -480,10 +507,14 @@
         </div>
         <div id="listGym"></div>
       </div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== TAB 3: GASTOS ==================== -->
     <section id="tab-gastos" class="tab-panel">
+      <div class="desk-grid">
+        <div class="desk-col">
       <div class="card">
         <h2>Escanear Ticket con Gemini IA</h2>
         <p class="item-sub" style="margin-bottom:8px;">Sacá foto al ticket (con señal) para autocompletar el gasto.</p>
@@ -532,6 +563,8 @@
         </form>
       </div>
 
+        </div>
+        <div class="desk-col">
       <div class="card">
         <h3>Proyección de Cuotas (Tarjeta)</h3>
         <div id="cuotasProjSub" class="item-sub" style="margin-bottom:8px;">Compromisos mensuales por compras en cuotas</div>
@@ -546,10 +579,14 @@
         </div>
         <div id="listGastos"></div>
       </div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== TAB 4: AGENDA ==================== -->
     <section id="tab-agenda" class="tab-panel">
+      <div class="desk-grid eq">
+        <div class="desk-col">
       <div class="card">
         <h2>Nuevo Evento</h2>
         <form id="formAgenda">
@@ -571,19 +608,27 @@
         </form>
       </div>
 
+        </div>
+        <div class="desk-col">
       <div class="card">
         <h3>Eventos Pendientes</h3>
         <div id="listAgenda"></div>
+      </div>
+        </div>
       </div>
     </section>
 
     <!-- ==================== TAB 5: HÁBITOS ==================== -->
     <section id="tab-habitos" class="tab-panel">
+      <div class="desk-grid eq">
+        <div class="desk-col">
       <div class="card">
         <h2>Check Diario de Hábitos</h2>
         <div id="listHabitos"></div>
       </div>
 
+        </div>
+        <div class="desk-col">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
           <h3 style="margin:0;">Consistencia de Hábitos (7 días)</h3>
@@ -617,10 +662,14 @@
           <button class="btn btn-block" style="margin-top:12px;" type="submit">+ Crear Hábito</button>
         </form>
       </div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== TAB 6: INVERSIONES ==================== -->
     <section id="tab-inv" class="tab-panel">
+      <div class="desk-grid eq">
+        <div class="desk-col">
       <div class="card">
         <h2>Cotizaciones Automáticas (BYMA + FCI)</h2>
         <p class="item-sub" style="margin-bottom:8px;">Actualiza tus CEDEARs/Acciones (Data912) y FCI (ArgentinaDatos) sin abrir la planilla.</p>
@@ -662,6 +711,8 @@
         <div id="invBrokerBars"></div>
       </div>
 
+        </div>
+        <div class="desk-col">
       <div class="card">
         <h2>Registrar Operación</h2>
         <form id="formInv">
@@ -730,6 +781,8 @@
       <div class="card">
         <h3>Posiciones en Cartera</h3>
         <div id="listInv"></div>
+      </div>
+        </div>
       </div>
     </section>
   </main>
