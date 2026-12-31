@@ -513,6 +513,12 @@
     <!-- ==================== TAB 6: INVERSIONES ==================== -->
     <section id="tab-inv" class="tab-panel">
       <div class="card">
+        <h2>Cotizaciones Automáticas (BYMA + FCI)</h2>
+        <p class="item-sub" style="margin-bottom:8px;">Actualiza tus CEDEARs/Acciones (Data912) y FCI (ArgentinaDatos) sin abrir la planilla.</p>
+        <button id="btnAutoPrices" class="btn btn-green btn-block" type="button">Actualizar precios ahora</button>
+      </div>
+
+      <div class="card">
         <h2>Registrar Operación</h2>
         <form id="formInv">
           <label for="invActivoSel">Activo</label>
@@ -1202,6 +1208,39 @@
       queue.push({ type: 'update_cell', sheet: 'Activos', id: idAct, col: 5, value: nuevo });
       saveLocal(); renderAll(); showToast('Cotización actualizada');
       if (navigator.onLine && cfg.url) syncNow(true);
+    });
+
+    document.getElementById('btnAutoPrices').addEventListener('click', async () => {
+      if (!navigator.onLine || !cfg.url) {
+        showToast('Necesitás conexión y Apps Script configurado.');
+        return;
+      }
+      const btn = document.getElementById('btnAutoPrices');
+      btn.disabled = true;
+      btn.textContent = 'Consultando mercados...';
+      try {
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'refresh_prices', pin: cfg.pin })
+        });
+        const json = await res.json();
+        if (!json.ok) {
+          showToast('Error: ' + (json.error || 'No se pudo actualizar'));
+        } else {
+          if (json.state) data = json.state;
+          saveLocal();
+          renderAll();
+          const u = json.summary ? json.summary.updated : 0;
+          const s = json.summary ? json.summary.skipped : 0;
+          showToast(u > 0 ? `Precios actualizados: ${u}${s ? ' (' + s + ' sin coincidencia)' : ''}` : 'Sin coincidencias. Revisá el ticker/nombre en Activos.');
+        }
+      } catch (err) {
+        showToast('Error de conexión al consultar precios.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Actualizar precios ahora';
+      }
     });
 
     // ==================== GRÁFICOS SVG 100% OFFLINE ====================
