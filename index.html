@@ -772,7 +772,7 @@
         <div class="desk-col">
       <div class="card">
         <h2>Cotizaciones Automáticas (BYMA + FCI)</h2>
-        <p class="item-sub" style="margin-bottom:8px;">Actualiza tus CEDEARs/Acciones (Data912) y FCI (ArgentinaDatos) sin abrir la planilla.</p>
+        <p class="item-sub" style="margin-bottom:8px;">Actualiza CEDEARs, Acciones, Bonos, Letras, ONs (Data912), FCIs (ArgentinaDatos), Cripto y Metales (Oro/GLD/SLV) automáticamente.</p>
         <button id="btnAutoPrices" class="btn btn-green btn-block" type="button">Actualizar precios ahora</button>
         <details class="manual-box">
           <summary>Ajuste manual de precio (opcional) <span>▾</span></summary>
@@ -831,6 +831,8 @@
                 <option value="Bull Market">Bull Market</option>
                 <option value="Cocos">Cocos</option>
                 <option value="Banco / FCI">Banco / FCI</option>
+                <option value="Mercado Pago">Mercado Pago</option>
+                <option value="Binance / Lemon / Belo">Binance / Lemon / Belo</option>
               </select>
             </div>
           </div>
@@ -857,7 +859,7 @@
         <h3>Agregar Activo al Catálogo</h3>
         <form id="formActivo">
           <label for="actTicker">Ticker / Nombre</label>
-          <input id="actTicker" type="text" required placeholder="Ej. SPY / Fima Premium" />
+          <input id="actTicker" type="text" required placeholder="Ej. SPY / AL30 / YMCQO / BTC / Fima Premium" />
           <div class="row-3">
             <div>
               <label for="actTipo">Tipo</label>
@@ -865,6 +867,11 @@
                 <option value="CEDEAR">CEDEAR</option>
                 <option value="Fondo (FCI)">Fondo (FCI)</option>
                 <option value="Acción">Acción</option>
+                <option value="Bono / Letra">Bono / Letra</option>
+                <option value="Obligación Negociable (ON)">Obligación Negociable (ON)</option>
+                <option value="Cripto">Cripto</option>
+                <option value="Metales">Metales (Oro / Plata)</option>
+                <option value="Plazo Fijo">Plazo Fijo</option>
               </select>
             </div>
             <div>
