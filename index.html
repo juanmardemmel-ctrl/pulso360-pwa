@@ -212,6 +212,18 @@
     }
     .inv-mini-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
     .inv-mini-val { font-size: 13.5px; font-weight: 700; margin-top: 3px; }
+    .filter-bar {
+      display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .filter-bar select, .filter-bar input {
+      padding: 8px 10px; font-size: 13px; border-radius: 10px;
+    }
+    .plate-pill {
+      display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      background: rgba(212, 175, 55, 0.16); border: 1px solid rgba(212, 175, 55, 0.4); color: #f5df98;
+      margin-right: 4px; margin-top: 3px;
+    }
+    .bar-fill.red { background: linear-gradient(90deg, #e11d48, #fb7185); }
     .donut-wrap {
       display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
       background: var(--card-alt); border: 1px solid #1e293b; border-radius: 12px; padding: 12px;
@@ -333,6 +345,9 @@
   <main>
     <!-- ==================== TAB 1: RESUMEN ==================== -->
     <section id="tab-resumen" class="tab-panel active">
+      <div class="filter-bar">
+        <select id="resMonthSel" style="flex:1;min-width:160px;"></select>
+      </div>
       <div class="kpi-grid">
         <div class="kpi">
           <div class="kpi-label">Volumen Gym</div>
@@ -362,8 +377,14 @@
       </div>
 
       <div class="card">
-        <h2>Gastos por Categoría</h2>
+        <h2>Gastos por Categoría y Presupuesto</h2>
         <div id="catBars"></div>
+        <details class="manual-box">
+          <summary>Configurar presupuesto mensual por categoría <span>▾</span></summary>
+          <p class="item-sub" style="margin:0 0 8px;">Poné tu tope mensual en pesos (0 = sin límite).</p>
+          <div id="budgetInputs"></div>
+          <button id="btnSaveBudgets" class="btn btn-secondary btn-block" style="margin-top:8px;" type="button">Guardar Presupuestos</button>
+        </details>
       </div>
 
       <div class="card">
@@ -422,9 +443,12 @@
             </div>
           </div>
 
-          <div class="preview-box">
-            <span>Volumen Total:</span>
-            <strong id="gymVolPreview">1.920 kg</strong>
+          <div class="preview-box" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span>Volumen: <strong id="gymVolPreview">1.920 kg</strong></span>
+              <span style="color:#f5df98;">1RM est.: <strong id="gym1rmPreview">76 kg</strong></span>
+            </div>
+            <div id="gymPlatesPreview" style="font-size:11.5px;color:#cbd5e1;border-top:1px solid rgba(212,175,55,0.2);padding-top:5px;"></div>
           </div>
           <button id="btnGymSubmit" class="btn btn-block" type="submit">+ Guardar Entrenamiento</button>
         </form>
@@ -451,6 +475,9 @@
 
       <div class="card">
         <h3>Últimos Entrenamientos</h3>
+        <div class="filter-bar">
+          <input id="gymSearch" type="search" placeholder="Buscar ejercicio o grupo muscular..." />
+        </div>
         <div id="listGym"></div>
       </div>
     </section>
@@ -506,7 +533,17 @@
       </div>
 
       <div class="card">
+        <h3>Proyección de Cuotas (Tarjeta)</h3>
+        <div id="cuotasProjSub" class="item-sub" style="margin-bottom:8px;">Compromisos mensuales por compras en cuotas</div>
+        <div id="cuotasProjBars"></div>
+      </div>
+
+      <div class="card">
         <h3>Últimos Gastos</h3>
+        <div class="filter-bar">
+          <select id="gasMonthSel" style="flex:0 0 135px;"></select>
+          <input id="gasSearch" type="search" placeholder="Buscar comercio o categoría..." style="flex:1;min-width:140px;" />
+        </div>
         <div id="listGastos"></div>
       </div>
     </section>
@@ -870,6 +907,10 @@
 
     const MEP_KEY = 'pulso360_pwa_mep_v1';
     const CUR_KEY = 'pulso360_pwa_cur_v1';
+    const BUDGET_KEY = 'pulso360_pwa_budgets_v1';
+    let budgets = loadJson(BUDGET_KEY, {});
+    let selResMonth = 'ALL';
+    let selGasMonth = 'ALL';
     let mepState = loadJson(MEP_KEY, { rate: 0, updatedAt: '' });
     let displayCurrency = localStorage.getItem(CUR_KEY) === 'USD' ? 'USD' : 'ARS';
 
@@ -945,7 +986,8 @@
         if (r > 0) {
           mepState = { rate: r, updatedAt: j.fechaActualizacion || new Date().toISOString() };
           try { localStorage.setItem(MEP_KEY, JSON.stringify(mepState)); } catch (e) {}
-          updateCurrencyUI();
+          renderBudgetInputs();
+      updateCurrencyUI();
           renderAll();
           if (!silent) showToast(`Dólar MEP actualizado: $${Math.round(r).toLocaleString('es-AR')}`);
         }
@@ -1164,11 +1206,32 @@
     document.getElementById('btnSyncNow').addEventListener('click', () => { fetchMepRate(true); syncNow(false); });
 
     // ==================== GIMNASIO (CREAR / EDITAR / BORRAR) ====================
+    function calcPlatesPerSide(totalKg) {
+      if (totalKg < 20) return 'Peso menor a barra olímpica (20 kg) o mancuernas.';
+      let perSide = Math.round(((totalKg - 20) / 2) * 100) / 100;
+      if (perSide <= 0) return 'Solo barra olímpica (20 kg)';
+      const plates = [20, 15, 10, 5, 2.5, 1.25];
+      const out = [];
+      for (let i = 0; i < plates.length; i++) {
+        while (perSide >= plates[i] - 0.001) {
+          out.push(plates[i]);
+          perSide = Math.round((perSide - plates[i]) * 100) / 100;
+        }
+      }
+      const pills = out.map(p => `<span class="plate-pill">${p}</span>`).join('');
+      const rem = perSide > 0.05 ? ` <span style="color:#94a3b8;">(+${perSide} kg)</span>` : '';
+      return `Barra 20 kg · Por lado: ${pills}${rem}`;
+    }
+
     function updateGymPreview() {
       const s = Number(document.getElementById('gymSeries').value) || 0;
       const r = Number(document.getElementById('gymReps').value) || 0;
       const w = Number(document.getElementById('gymPeso').value) || 0;
-      document.getElementById('gymVolPreview').textContent = `${Math.round(s * r * w).toLocaleString('es-AR')} kg`;
+      const vol = Math.round(s * r * w);
+      const rm1 = w > 0 ? (r <= 1 ? w : Math.round(w * (1 + r / 30))) : 0;
+      document.getElementById('gymVolPreview').textContent = `${vol.toLocaleString('es-AR')} kg`;
+      document.getElementById('gym1rmPreview').textContent = `${rm1.toLocaleString('es-AR')} kg`;
+      document.getElementById('gymPlatesPreview').innerHTML = calcPlatesPerSide(w);
     }
     ['gymSeries', 'gymReps', 'gymPeso'].forEach(id => document.getElementById(id).addEventListener('input', updateGymPreview));
 
@@ -2001,21 +2064,138 @@
       if (navigator.onLine && cfg.url) syncNow(true);
     }
 
+    // ==================== PRESUPUESTOS, FILTROS Y CUOTAS FUTURAS ====================
+    function renderBudgetInputs() {
+      const el = document.getElementById('budgetInputs');
+      if (!el) return;
+      el.innerHTML = CATS.map(c => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <span style="font-size:12.5px;color:#cbd5e1;flex:1;">${escHtml(c)}</span>
+          <input type="number" min="0" step="any" data-budget-cat="${escHtml(c)}" value="${Number(budgets[c]) || 0}" style="width:125px;padding:7px 9px;font-size:13px;" />
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btnSaveBudgets').addEventListener('click', () => {
+      document.querySelectorAll('[data-budget-cat]').forEach(inp => {
+        const c = inp.getAttribute('data-budget-cat');
+        budgets[c] = Math.max(0, Math.round(Number(inp.value) || 0));
+      });
+      try { localStorage.setItem(BUDGET_KEY, JSON.stringify(budgets)); } catch (e) {}
+      renderAll();
+      showToast('Presupuestos mensuales guardados');
+    });
+
+    function fmtMonthLabel(ym) {
+      if (ym === 'ALL') return 'Todo el historial';
+      const [y, m] = ym.split('-');
+      const names = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      return `${names[Number(m) - 1] || m} ${y}`;
+    }
+
+    function refreshMonthSelectors() {
+      const set = new Set([todayISO().slice(0, 7)]);
+      data.Gastos.forEach(g => { const m = String(g.Fecha || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set.add(m); });
+      data.Entrenamientos.forEach(x => { const m = String(x.Fecha || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set.add(m); });
+      const months = Array.from(set).sort().reverse();
+      const opts = '<option value="ALL">Todo el historial</option>' +
+        months.map(m => `<option value="${m}">${fmtMonthLabel(m)}</option>`).join('');
+
+      const resSel = document.getElementById('resMonthSel');
+      if (resSel) {
+        resSel.innerHTML = opts;
+        resSel.value = months.includes(selResMonth) ? selResMonth : 'ALL';
+      }
+      const gasSel = document.getElementById('gasMonthSel');
+      if (gasSel) {
+        gasSel.innerHTML = opts;
+        gasSel.value = months.includes(selGasMonth) ? selGasMonth : 'ALL';
+      }
+    }
+
+    document.getElementById('resMonthSel').addEventListener('change', (e) => { selResMonth = e.target.value; renderAll(); });
+    document.getElementById('gasMonthSel').addEventListener('change', (e) => { selGasMonth = e.target.value; renderAll(); });
+    document.getElementById('gasSearch').addEventListener('input', renderAll);
+    document.getElementById('gymSearch').addEventListener('input', renderAll);
+
+    function addMonthsYM(ym, add) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, (m - 1) + add, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function renderCuotasProjection() {
+      const el = document.getElementById('cuotasProjBars');
+      const subEl = document.getElementById('cuotasProjSub');
+      const curYM = todayISO().slice(0, 7);
+      const upcoming = [];
+      for (let i = 0; i < 6; i++) upcoming.push(addMonthsYM(curYM, i));
+      const proj = {};
+      upcoming.forEach(m => { proj[m] = { ars: 0, count: 0 }; });
+
+      data.Gastos.forEach(g => {
+        const cuotas = Math.round(parseNum(g.Cantidad_Cuotas));
+        const valCuota = parseNum(g.Valor_Cuota);
+        const startYM = String(g.Fecha || '').slice(0, 7);
+        if (cuotas <= 1 || valCuota <= 0 || !/^\d{4}-\d{2}$/.test(startYM)) return;
+        for (let k = 0; k < cuotas; k++) {
+          const targetYM = addMonthsYM(startYM, k);
+          if (proj[targetYM]) {
+            proj[targetYM].ars += valCuota;
+            proj[targetYM].count += 1;
+          }
+        }
+      });
+
+      const totals = upcoming.map(m => proj[m].ars);
+      const maxV = Math.max(...totals, 1);
+      const sumAll = totals.reduce((a, b) => a + b, 0);
+
+      if (sumAll <= 0) {
+        subEl.textContent = 'Sin cuotas activas proyectadas en los próximos 6 meses.';
+        el.innerHTML = '<div class="item-sub">Cuando cargues un gasto con Tarjeta de Crédito en 3 o más cuotas, acá vas a ver cuánto tenés comprometido cada mes.</div>';
+        return;
+      }
+
+      subEl.textContent = `Total comprometido (próx. 6 meses): ${fmtMoney(sumAll, 'ARS')}`;
+      el.innerHTML = upcoming.map(m => {
+        const p = proj[m];
+        const w = p.ars > 0 ? Math.max(5, (p.ars / maxV) * 100) : 0;
+        return `
+          <div class="bar-row">
+            <div class="bar-head">
+              <span>${fmtMonthLabel(m)} <span style="color:#8b95a7;font-size:11px;">(${p.count} ${p.count === 1 ? 'cuota' : 'cuotas'})</span></span>
+              <strong>${fmtMoney(p.ars, 'ARS')}</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill ${p.ars > 0 ? 'amber' : ''}" style="width:${w}%"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
     // ==================== RENDERIZADO GENERAL ====================
     function renderAll() {
+      refreshMonthSelectors();
+      const gymRes = selResMonth === 'ALL'
+        ? data.Entrenamientos
+        : data.Entrenamientos.filter(x => String(x.Fecha || '').startsWith(selResMonth));
+      const gasRes = selResMonth === 'ALL'
+        ? data.Gastos
+        : data.Gastos.filter(x => String(x.Fecha || '').startsWith(selResMonth));
+
       // KPIs
-      const totVol = data.Entrenamientos.reduce((a, x) => a + parseNum(x.Volumen_Total), 0);
+      const totVol = gymRes.reduce((a, x) => a + parseNum(x.Volumen_Total), 0);
       document.getElementById('kpiGym').textContent = `${Math.round(totVol).toLocaleString('es-AR')} kg`;
-      document.getElementById('kpiGymSub').textContent = `${data.Entrenamientos.length} registros`;
+      document.getElementById('kpiGymSub').textContent = `${gymRes.length} reg. (${fmtMonthLabel(selResMonth)})`;
 
       const curYear = todayISO().slice(0, 4);
-      const totGasArs = data.Gastos.reduce((a, x) => a + parseNum(x.Monto_Final || x.Monto), 0);
-      const totGasUsd = data.Gastos.reduce((a, x) => a + getExpenseUSD(x), 0);
+      const totGasArs = gasRes.reduce((a, x) => a + parseNum(x.Monto_Final || x.Monto), 0);
+      const totGasUsd = gasRes.reduce((a, x) => a + getExpenseUSD(x), 0);
       const yearGasUsd = data.Gastos
         .filter(x => String(x.Fecha || '').startsWith(curYear))
         .reduce((a, x) => a + getExpenseUSD(x), 0);
       document.getElementById('kpiGastos').textContent = displayCurrency === 'USD' ? fmtUSD(totGasUsd) : fmtARS(totGasArs);
-      document.getElementById('kpiGastosSub').textContent = `${curYear} real: ${fmtUSD(yearGasUsd)} · ${data.Gastos.length} mov.`;
+      document.getElementById('kpiGastosSub').textContent = `${curYear} real: ${fmtUSD(yearGasUsd)} · ${gasRes.length} mov.`;
 
       const pendAg = data.Agenda.filter(x => String(x.Estado).trim() !== 'Completado');
       document.getElementById('kpiAgenda').textContent = pendAg.length;
@@ -2048,23 +2228,47 @@
       document.getElementById('kpiInv').textContent = fmtMoney(invVal, displayCurrency);
       document.getElementById('kpiInvGain').textContent = `Resultado: ${gain >= 0 ? '+' : ''}${fmtMoney(gain, displayCurrency)} (${gainPct}%)`;
 
-      // Barras categorías gastos
+      // Barras categorías gastos + semáforo de presupuesto
       const byCat = {};
-      data.Gastos.forEach(g => {
+      const byCatArs = {};
+      gasRes.forEach(g => {
         const c = g.Categoria || 'Otros';
-        const val = displayCurrency === 'USD' ? getExpenseUSD(g) : parseNum(g.Monto_Final || g.Monto);
+        const arsV = parseNum(g.Monto_Final || g.Monto);
+        const val = displayCurrency === 'USD' ? getExpenseUSD(g) : arsV;
         byCat[c] = (byCat[c] || 0) + val;
+        byCatArs[c] = (byCatArs[c] || 0) + arsV;
       });
       const catEntries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
       const maxCat = catEntries.length ? catEntries[0][1] : 1;
       document.getElementById('catBars').innerHTML = catEntries.length
-        ? catEntries.map(([c, v]) => `
-            <div class="bar-row">
-              <div class="bar-head"><span>${escHtml(c)}</span><strong>${displayCurrency === 'USD' ? fmtUSD(v) : fmtARS(v)}</strong></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, (v / maxCat) * 100)}%"></div></div>
-            </div>
-          `).join('')
-        : '<div class="item-sub">Sin gastos registrados todavía.</div>';
+        ? catEntries.map(([c, v]) => {
+            const bArs = Number(budgets[c]) || 0;
+            const spentArs = byCatArs[c] || 0;
+            if (bArs > 0 && selResMonth !== 'ALL') {
+              const pct = Math.round((spentArs / bArs) * 100);
+              const cls = pct >= 100 ? 'red' : (pct >= 75 ? 'amber' : 'green');
+              const remArs = bArs - spentArs;
+              const remTxt = remArs >= 0
+                ? `Quedan ${fmtMoney(remArs, 'ARS')}`
+                : `Excedido ${fmtMoney(Math.abs(remArs), 'ARS')}`;
+              return `
+                <div class="bar-row">
+                  <div class="bar-head">
+                    <span>${escHtml(c)} <span style="color:#8b95a7;font-size:11px;">(${pct}% · ${remTxt})</span></span>
+                    <strong>${displayCurrency === 'USD' ? fmtUSD(v) : fmtARS(v)} / ${fmtMoney(bArs, 'ARS')}</strong>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill ${cls}" style="width:${Math.min(100, Math.max(4, pct))}%"></div></div>
+                </div>
+              `;
+            }
+            return `
+              <div class="bar-row">
+                <div class="bar-head"><span>${escHtml(c)}</span><strong>${displayCurrency === 'USD' ? fmtUSD(v) : fmtARS(v)}</strong></div>
+                <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, (v / maxCat) * 100)}%"></div></div>
+              </div>
+            `;
+          }).join('')
+        : '<div class="item-sub">Sin gastos en este período.</div>';
 
       // Gráfico mensual gastos
       renderMonthlyExpChart();
@@ -2090,10 +2294,15 @@
       renderGymChart();
       renderHabitsHealth();
       renderInvAnalytics();
+      renderCuotasProjection();
 
       // Lista Gym (con editar y borrar)
       const gymEl = document.getElementById('listGym');
-      gymEl.innerHTML = data.Entrenamientos.slice(-15).reverse().map(x => `
+      const qGym = (document.getElementById('gymSearch') ? document.getElementById('gymSearch').value : '').trim().toLowerCase();
+      const gymFiltered = data.Entrenamientos.slice().reverse().filter(x =>
+        !qGym || String(x.Ejercicio || '').toLowerCase().includes(qGym) || String(x.Grupo_Muscular || '').toLowerCase().includes(qGym)
+      ).slice(0, 20);
+      gymEl.innerHTML = gymFiltered.map(x => `
         <div class="item-row">
           <div class="item-main">
             <div class="item-title"><span class="badge">${escHtml(x.Grupo_Muscular)}</span>${escHtml(x.Ejercicio)}</div>
@@ -2132,7 +2341,15 @@
 
       // Lista Gastos (con editar y borrar)
       const gasEl = document.getElementById('listGastos');
-      gasEl.innerHTML = data.Gastos.slice(-15).reverse().map(g => {
+      const qGas = (document.getElementById('gasSearch') ? document.getElementById('gasSearch').value : '').trim().toLowerCase();
+      const gasFiltered = data.Gastos.slice().reverse().filter(g => {
+        if (selGasMonth !== 'ALL' && !String(g.Fecha || '').startsWith(selGasMonth)) return false;
+        if (!qGas) return true;
+        return String(g.Concepto || '').toLowerCase().includes(qGas)
+          || String(g.Categoria || '').toLowerCase().includes(qGas)
+          || String(g.Medio_Pago || '').toLowerCase().includes(qGas);
+      }).slice(0, 25);
+      gasEl.innerHTML = gasFiltered.map(g => {
         const cuotas = parseNum(g.Cantidad_Cuotas);
         const cuotasTxt = cuotas > 1 ? ` · ${cuotas} cuotas de ${fmtMoney(parseNum(g.Valor_Cuota), 'ARS')}` : '';
         const usdHist = getExpenseUSD(g);
