@@ -250,10 +250,14 @@
         <div class="brand-icon">P360</div>
         <div>
           <h1>Pulso 360</h1>
-          <span id="syncStatus" class="status-pill">Modo Local</span>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span id="syncStatus" class="status-pill">Modo Local</span>
+            <span id="mepPill" class="status-pill" style="background:rgba(6,182,212,0.16);color:#22d3ee;">MEP --</span>
+          </div>
         </div>
       </div>
       <div class="header-actions">
+        <button id="btnCurrencyToggle" class="btn btn-sm btn-secondary" type="button" title="Cambiar moneda de visualización">ARS</button>
         <button id="btnSyncNow" class="btn btn-sm btn-green" type="button">Sincronizar</button>
         <button id="btnOpenConfig" class="btn btn-sm btn-secondary" type="button">Config</button>
       </div>
@@ -762,8 +766,67 @@
       return isNaN(n) ? 0 : n;
     }
 
+    const MEP_KEY = 'pulso360_pwa_mep_v1';
+    const CUR_KEY = 'pulso360_pwa_cur_v1';
+    let mepState = loadJson(MEP_KEY, { rate: 0, updatedAt: '' });
+    let displayCurrency = localStorage.getItem(CUR_KEY) === 'USD' ? 'USD' : 'ARS';
+
     function fmtARS(n) {
       return '$' + Math.round(n || 0).toLocaleString('es-AR');
+    }
+
+    function convertAmount(amount, sourceCurrency = 'ARS') {
+      const val = Number(amount) || 0;
+      const src = String(sourceCurrency || 'ARS').toUpperCase() === 'USD' ? 'USD' : 'ARS';
+      const rate = Number(mepState.rate) || 0;
+      if (displayCurrency === 'USD') {
+        if (src === 'USD') return val;
+        return rate > 0 ? val / rate : 0;
+      } else {
+        if (src === 'ARS') return val;
+        return rate > 0 ? val * rate : val;
+      }
+    }
+
+    function fmtMoney(amount, sourceCurrency = 'ARS') {
+      const v = convertAmount(amount, sourceCurrency);
+      if (displayCurrency === 'USD') {
+        const abs = Math.abs(v);
+        const sign = v < 0 ? '-' : '';
+        const dec = abs >= 1000 ? 0 : 2;
+        return sign + 'US$' + abs.toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      }
+      return fmtARS(v);
+    }
+
+    function updateCurrencyUI() {
+      const btn = document.getElementById('btnCurrencyToggle');
+      const pill = document.getElementById('mepPill');
+      if (btn) {
+        btn.textContent = displayCurrency === 'USD' ? 'USD' : 'ARS';
+        btn.style.background = displayCurrency === 'USD' ? '#0891b2' : '#334155';
+        btn.style.color = '#fff';
+      }
+      if (pill) {
+        pill.textContent = mepState.rate > 0 ? `MEP $${Math.round(mepState.rate).toLocaleString('es-AR')}` : 'MEP --';
+      }
+    }
+
+    async function fetchMepRate(silent = true) {
+      if (!navigator.onLine) return;
+      try {
+        const res = await fetch('https://dolarapi.com/v1/dolares/bolsa');
+        if (!res.ok) return;
+        const j = await res.json();
+        const r = Number(j.venta || j.compra || 0);
+        if (r > 0) {
+          mepState = { rate: r, updatedAt: j.fechaActualizacion || new Date().toISOString() };
+          try { localStorage.setItem(MEP_KEY, JSON.stringify(mepState)); } catch (e) {}
+          updateCurrencyUI();
+          renderAll();
+          if (!silent) showToast(`Dólar MEP actualizado: $${Math.round(r).toLocaleString('es-AR')}`);
+        }
+      } catch (e) {}
     }
 
     function showToast(msg) {
@@ -943,7 +1006,22 @@
       document.getElementById('configModal').classList.add('hidden');
       syncNow(false);
     });
-    document.getElementById('btnSyncNow').addEventListener('click', () => syncNow(false));
+    document.getElementById('btnCurrencyToggle').addEventListener('click', async () => {
+      if (displayCurrency === 'ARS') {
+        if (!mepState.rate) {
+          await fetchMepRate(true);
+          if (!mepState.rate) { showToast('Sin cotización MEP todavía. Conectate a internet.'); return; }
+        }
+        displayCurrency = 'USD';
+      } else {
+        displayCurrency = 'ARS';
+      }
+      try { localStorage.setItem(CUR_KEY, displayCurrency); } catch (e) {}
+      updateCurrencyUI();
+      renderAll();
+      showToast(displayCurrency === 'USD' ? `Viendo en USD (MEP $${Math.round(mepState.rate).toLocaleString('es-AR')})` : 'Viendo en Pesos (ARS)');
+    });
+    document.getElementById('btnSyncNow').addEventListener('click', () => { fetchMepRate(true); syncNow(false); });
 
     // ==================== GIMNASIO (CREAR / EDITAR / BORRAR) ====================
     function updateGymPreview() {
@@ -1218,6 +1296,7 @@
       const btn = document.getElementById('btnAutoPrices');
       btn.disabled = true;
       btn.textContent = 'Consultando mercados...';
+      fetchMepRate(true);
       try {
         const res = await fetch(cfg.url, {
           method: 'POST',
@@ -1312,7 +1391,10 @@
         const cx = padL + step * i + step / 2;
         const x = cx - bw / 2;
         const y = H - padB - bh;
-        const shortVal = val >= 1000 ? `$${Math.round(val / 1000)}k` : `$${Math.round(val)}`;
+        const dispVal = convertAmount(val, 'ARS');
+        const shortVal = displayCurrency === 'USD'
+          ? (dispVal >= 1000 ? `U$${(dispVal / 1000).toFixed(1)}k` : `U$${Math.round(dispVal)}`)
+          : (dispVal >= 1000 ? `$${Math.round(dispVal / 1000)}k` : `$${Math.round(dispVal)}`);
         return `
           <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="#6366f1" />
           <text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="9">${shortVal}</text>
@@ -1648,7 +1730,7 @@
       document.getElementById('kpiGymSub').textContent = `${data.Entrenamientos.length} registros`;
 
       const totGas = data.Gastos.reduce((a, x) => a + parseNum(x.Monto_Final || x.Monto), 0);
-      document.getElementById('kpiGastos').textContent = fmtARS(totGas);
+      document.getElementById('kpiGastos').textContent = fmtMoney(totGas, 'ARS');
       document.getElementById('kpiGastosSub').textContent = `${data.Gastos.length} movimientos`;
 
       const pendAg = data.Agenda.filter(x => String(x.Estado).trim() !== 'Completado');
@@ -1666,11 +1748,12 @@
       data.Inversiones.forEach(inv => {
         const act = data.Activos.find(a => a.ID_Activo === inv.ID_Activo);
         const nombre = act ? act.Ticker_Nombre : inv.ID_Activo;
+        const mon = act ? act.Moneda : 'ARS';
         const cant = parseNum(inv.Cantidad);
         const pComp = parseNum(inv.Precio_Compra);
         const cot = act ? parseNum(act.Cotizacion_Actual) : pComp;
-        const c = cant * pComp;
-        const v = cant * cot;
+        const c = convertAmount(cant * pComp, mon);
+        const v = convertAmount(cant * cot, mon);
         invCost += c;
         invVal += v;
         byAssetVal[nombre] = (byAssetVal[nombre] || 0) + v;
@@ -1678,8 +1761,8 @@
       });
       const gain = invVal - invCost;
       const gainPct = invCost > 0 ? ((gain / invCost) * 100).toFixed(1) : '0.0';
-      document.getElementById('kpiInv').textContent = fmtARS(invVal);
-      document.getElementById('kpiInvGain').textContent = `Resultado: ${gain >= 0 ? '+' : ''}${fmtARS(gain)} (${gainPct}%)`;
+      document.getElementById('kpiInv').textContent = fmtMoney(invVal, displayCurrency);
+      document.getElementById('kpiInvGain').textContent = `Resultado: ${gain >= 0 ? '+' : ''}${fmtMoney(gain, displayCurrency)} (${gainPct}%)`;
 
       // Barras categorías gastos
       const byCat = {};
@@ -1692,7 +1775,7 @@
       document.getElementById('catBars').innerHTML = catEntries.length
         ? catEntries.map(([c, v]) => `
             <div class="bar-row">
-              <div class="bar-head"><span>${escHtml(c)}</span><strong>${fmtARS(v)}</strong></div>
+              <div class="bar-head"><span>${escHtml(c)}</span><strong>${fmtMoney(v, 'ARS')}</strong></div>
               <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, (v / maxCat) * 100)}%"></div></div>
             </div>
           `).join('')
@@ -1710,7 +1793,7 @@
             const share = invVal > 0 ? ((v / invVal) * 100).toFixed(0) : 0;
             return `
               <div class="bar-row">
-                <div class="bar-head"><span>${escHtml(name)} (${share}%)</span><strong>${fmtARS(v)} <span style="color:${Number(p) >= 0 ? '#34d399' : '#fda4af'};font-size:11px;">(${Number(p) >= 0 ? '+' : ''}${p}%)</span></strong></div>
+                <div class="bar-head"><span>${escHtml(name)} (${share}%)</span><strong>${fmtMoney(v, displayCurrency)} <span style="color:${Number(p) >= 0 ? '#34d399' : '#fda4af'};font-size:11px;">(${Number(p) >= 0 ? '+' : ''}${p}%)</span></strong></div>
                 <div class="bar-track"><div class="bar-fill green" style="width:${Math.max(4, (v / (invVal || 1)) * 100)}%"></div></div>
               </div>
             `;
@@ -1765,7 +1848,7 @@
       const gasEl = document.getElementById('listGastos');
       gasEl.innerHTML = data.Gastos.slice(-15).reverse().map(g => {
         const cuotas = parseNum(g.Cantidad_Cuotas);
-        const cuotasTxt = cuotas > 1 ? ` · ${cuotas} cuotas de ${fmtARS(parseNum(g.Valor_Cuota))}` : '';
+        const cuotasTxt = cuotas > 1 ? ` · ${cuotas} cuotas de ${fmtMoney(parseNum(g.Valor_Cuota), 'ARS')}` : '';
         return `
           <div class="item-row">
             <div class="item-main">
@@ -1773,7 +1856,7 @@
               <div class="item-sub">${escHtml(g.Fecha)} · ${escHtml(g.Medio_Pago)}${cuotasTxt}</div>
             </div>
             <div class="item-right">
-              <strong style="color:#fda4af;font-size:13px;">${fmtARS(parseNum(g.Monto_Final || g.Monto))}</strong>
+              <strong style="color:#fda4af;font-size:13px;">${fmtMoney(parseNum(g.Monto_Final || g.Monto), 'ARS')}</strong>
               <button class="btn-icon" data-edit-gas="${escHtml(g.ID_Gasto)}" type="button" title="Editar">✏️</button>
               <button class="btn-icon del" data-del-gas="${escHtml(g.ID_Gasto)}" type="button" title="Borrar">🗑️</button>
             </div>
@@ -1888,6 +1971,7 @@
       invEl.innerHTML = data.Inversiones.slice().reverse().map(inv => {
         const act = data.Activos.find(a => a.ID_Activo === inv.ID_Activo);
         const nombre = act ? act.Ticker_Nombre : inv.ID_Activo;
+        const mon = act ? act.Moneda : 'ARS';
         const cant = parseNum(inv.Cantidad);
         const cost = cant * parseNum(inv.Precio_Compra);
         const val = act ? cant * parseNum(act.Cotizacion_Actual) : parseNum(inv.Valor_Actual);
@@ -1901,7 +1985,7 @@
             </div>
             <div class="item-right">
               <div style="text-align:right;">
-                <strong style="font-size:13px;">${fmtARS(val)}</strong>
+                <strong style="font-size:13px;">${fmtMoney(val, mon)}</strong>
                 <div class="item-sub" style="color:${diff >= 0 ? '#34d399' : '#fda4af'};">${diff >= 0 ? '+' : ''}${pct}%</div>
               </div>
               <button class="btn-icon del" data-del-inv="${escHtml(inv.ID_Inversion)}" type="button" title="Borrar">🗑️</button>
@@ -1925,8 +2009,10 @@
       updateGymPreview();
       updateExpPreview();
       drawTimer();
+      updateCurrencyUI();
       renderAll();
       updateSyncBadge();
+      fetchMepRate(true);
 
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
