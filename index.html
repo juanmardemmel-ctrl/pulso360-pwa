@@ -897,6 +897,64 @@
     <button class="drawer-item" data-tab="inv" data-label="Inversiones" type="button">📈 Inversiones</button>
   </aside>
 
+  <!-- Sell / Take Profit Modal -->
+  <div id="sellModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+        <h2 style="margin:0;">Vender / Tomar Ganancias</h2>
+        <button id="btnCloseSellX" class="btn-icon" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="sellMeta" class="item-sub" style="margin-bottom:10px;"></div>
+      <form id="formSell">
+        <div class="row-2">
+          <div>
+            <label for="sellFecha">Fecha de venta</label>
+            <input id="sellFecha" type="date" required />
+          </div>
+          <div>
+            <label for="sellPrecio">Precio venta (<span id="sellMonLbl">ARS</span>)</label>
+            <input id="sellPrecio" type="number" min="0.0001" step="any" required />
+          </div>
+        </div>
+        <label for="sellCant">Cantidad a vender</label>
+        <input id="sellCant" type="number" min="0.0001" step="any" required />
+        <div class="chip-group" style="margin-top:6px;">
+          <button class="chip" type="button" data-sell-pct="0.25">25%</button>
+          <button class="chip" type="button" data-sell-pct="0.5">50%</button>
+          <button class="chip" type="button" data-sell-pct="0.75">75%</button>
+          <button class="chip selected" type="button" data-sell-pct="1">100% (Todo)</button>
+        </div>
+
+        <label for="sellCajaMode">Destino del dinero</label>
+        <select id="sellCajaMode">
+          <option value="total">Acreditar total cobrado en Caja (Ingresos)</option>
+          <option value="gain">Acreditar solo la ganancia en Caja</option>
+          <option value="none">Dejar en el broker (no sumar a Caja)</option>
+        </select>
+
+        <div class="preview-box" style="flex-direction:column;align-items:stretch;gap:5px;margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;">
+            <span>Total a cobrar:</span>
+            <strong id="sellTotalPrev">$0</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;">
+            <span>Ganancia realizada:</span>
+            <strong id="sellGainPrev">$0</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#cbd5e1;border-top:1px solid rgba(212,175,55,0.2);padding-top:4px;">
+            <span>Saldo en cartera:</span>
+            <strong id="sellRemPrev">Posición cerrada</strong>
+          </div>
+        </div>
+
+        <div class="row-2" style="margin-top:12px;">
+          <button id="btnCancelSell" class="btn btn-secondary" type="button">Cancelar</button>
+          <button class="btn btn-green" type="submit">Confirmar Venta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Config Modal -->
   <div id="configModal" class="modal-backdrop hidden">
     <div class="modal">
@@ -1744,6 +1802,158 @@
       queue.push({ type: 'update_cell', sheet: 'Activos', id: idAct, col: 5, value: nuevo });
       document.getElementById('updCotizacion').value = '';
       saveLocal(); renderAll(); showToast('Precio manual guardado');
+      if (navigator.onLine && cfg.url) syncNow(true);
+    });
+
+    // ==================== VENDER / TOMAR GANANCIAS ====================
+    let sellTargetInvId = null;
+
+    function getSellContext() {
+      const inv = data.Inversiones.find(x => x.ID_Inversion === sellTargetInvId);
+      if (!inv) return null;
+      const act = data.Activos.find(a => a.ID_Activo === inv.ID_Activo);
+      return {
+        inv,
+        act,
+        nombre: act ? act.Ticker_Nombre : inv.ID_Activo,
+        mon: act ? (act.Moneda || 'ARS') : 'ARS',
+        origCant: parseNum(inv.Cantidad),
+        pCompra: parseNum(inv.Precio_Compra),
+        cotAct: act ? parseNum(act.Cotizacion_Actual) : parseNum(inv.Precio_Compra)
+      };
+    }
+
+    function updateSellPreview() {
+      const ctx = getSellContext();
+      if (!ctx) return;
+      const cantSell = Math.max(0, Number(document.getElementById('sellCant').value) || 0);
+      const pVenta = Math.max(0, Number(document.getElementById('sellPrecio').value) || 0);
+      const totalOrig = cantSell * pVenta;
+      const costOrig = cantSell * ctx.pCompra;
+      const gainOrig = totalOrig - costOrig;
+      const gainPct = costOrig > 0 ? ((gainOrig / costOrig) * 100).toFixed(1) : '0.0';
+      const remCant = Math.max(0, Math.round((ctx.origCant - cantSell) * 10000) / 10000);
+
+      document.getElementById('sellTotalPrev').textContent = fmtMoney(totalOrig, ctx.mon);
+      const gEl = document.getElementById('sellGainPrev');
+      gEl.textContent = `${gainOrig >= 0 ? '+' : '-'}${fmtMoney(Math.abs(gainOrig), ctx.mon)} (${gainOrig >= 0 ? '+' : ''}${gainPct}%)`;
+      gEl.style.color = gainOrig >= 0 ? '#34d399' : '#fda4af';
+      document.getElementById('sellRemPrev').textContent = remCant <= 0.00009
+        ? 'Posición cerrada (0 u.)'
+        : `Quedan ${remCant} u.`;
+    }
+
+    function openSellModal(invId) {
+      sellTargetInvId = invId;
+      const ctx = getSellContext();
+      if (!ctx) return;
+      document.getElementById('sellMeta').textContent =
+        `${ctx.nombre} (${ctx.inv.Broker_Entidad}) · Tenencia: ${ctx.origCant} u. · Compra: ${fmtMoney(ctx.pCompra, ctx.mon)}`;
+      document.getElementById('sellMonLbl').textContent = ctx.mon;
+      document.getElementById('sellFecha').value = todayISO();
+      document.getElementById('sellPrecio').value = ctx.cotAct > 0 ? ctx.cotAct : ctx.pCompra;
+      document.getElementById('sellCant').value = ctx.origCant;
+      document.getElementById('sellCajaMode').value = 'total';
+      document.querySelectorAll('[data-sell-pct]').forEach(b => {
+        b.classList.toggle('selected', b.getAttribute('data-sell-pct') === '1');
+      });
+      updateSellPreview();
+      document.getElementById('sellModal').classList.remove('hidden');
+    }
+
+    function closeSellModal() {
+      sellTargetInvId = null;
+      document.getElementById('sellModal').classList.add('hidden');
+    }
+
+    ['sellCant', 'sellPrecio'].forEach(id => document.getElementById(id).addEventListener('input', updateSellPreview));
+    document.getElementById('btnCancelSell').addEventListener('click', closeSellModal);
+    document.getElementById('btnCloseSellX').addEventListener('click', closeSellModal);
+    document.querySelectorAll('[data-sell-pct]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ctx = getSellContext();
+        if (!ctx) return;
+        const pct = Number(btn.getAttribute('data-sell-pct')) || 1;
+        const qty = pct === 1 ? ctx.origCant : Math.round(ctx.origCant * pct * 10000) / 10000;
+        document.getElementById('sellCant').value = qty;
+        document.querySelectorAll('[data-sell-pct]').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        updateSellPreview();
+      });
+    });
+
+    document.getElementById('formSell').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ctx = getSellContext();
+      if (!ctx) return;
+      const fecha = document.getElementById('sellFecha').value || todayISO();
+      const cantSell = Number(document.getElementById('sellCant').value) || 0;
+      const pVenta = Number(document.getElementById('sellPrecio').value) || 0;
+      const cajaMode = document.getElementById('sellCajaMode').value;
+
+      if (cantSell <= 0 || pVenta <= 0) { showToast('Ingresá cantidad y precio válidos.'); return; }
+      if (cantSell > ctx.origCant + 0.0001) { showToast(`No podés vender más de ${ctx.origCant} unidades.`); return; }
+
+      const remCant = Math.round((ctx.origCant - cantSell) * 10000) / 10000;
+      const inv = ctx.inv;
+
+      // 1. Actualizar o cerrar posición en Inversiones
+      if (remCant <= 0.00009) {
+        data.Inversiones = data.Inversiones.filter(x => x.ID_Inversion !== inv.ID_Inversion);
+        queue.push({ type: 'delete_row', sheet: 'Inversiones', id: inv.ID_Inversion });
+      } else {
+        const totInv = Math.round(remCant * ctx.pCompra * 100) / 100;
+        const valAct = Math.round(remCant * ctx.cotAct * 100) / 100;
+        const rendNeto = Math.round((valAct - totInv) * 100) / 100;
+        const rendPct = totInv > 0 ? Math.round((rendNeto / totInv) * 10000) / 10000 : 0;
+        inv.Cantidad = remCant;
+        inv.Total_Invertido = totInv;
+        inv.Valor_Actual = valAct;
+        inv.Rendimiento_Neto = rendNeto;
+        inv.Rendimiento_Pct = rendPct;
+        queue.push({
+          type: 'update_row', sheet: 'Inversiones', id: inv.ID_Inversion,
+          row: [inv.ID_Inversion, inv.Fecha_Operacion, inv.ID_Activo, inv.Broker_Entidad, remCant, ctx.pCompra, totInv, valAct, rendNeto, rendPct]
+        });
+      }
+
+      // 2. Acreditar en Ingresos (Caja Disponible) si corresponde
+      const totalOrig = cantSell * pVenta;
+      const gainOrig = (pVenta - ctx.pCompra) * cantSell;
+      const gainPct = ctx.pCompra > 0 ? (((pVenta - ctx.pCompra) / ctx.pCompra) * 100).toFixed(1) : '0.0';
+      const mepDia = Math.round((Number(mepState.rate) || 0) * 100) / 100;
+
+      let credited = false;
+      if (cajaMode !== 'none') {
+        const baseAmt = cajaMode === 'gain' ? gainOrig : totalOrig;
+        if (baseAmt > 0) {
+          const montoArs = ctx.mon === 'USD'
+            ? Math.round(baseAmt * (mepDia > 0 ? mepDia : 1))
+            : Math.round(baseAmt);
+          const montoUsd = ctx.mon === 'USD'
+            ? Math.round(baseAmt * 100) / 100
+            : (mepDia > 0 ? Math.round((montoArs / mepDia) * 100) / 100 : 0);
+          const idInc = genId('ING');
+          const tagModo = cajaMode === 'gain' ? 'Toma ganancia' : 'Venta';
+          const concepto = `${tagModo} ${ctx.nombre} (${cantSell} u. · ${gainOrig >= 0 ? '+' : ''}${gainPct}%)`;
+          const medio = inv.Broker_Entidad || 'Transferencia';
+          if (!Array.isArray(data.Ingresos)) data.Ingresos = [];
+          data.Ingresos.push({
+            ID_Ingreso: idInc, Fecha: fecha, Categoria: 'Inversiones', Concepto: concepto,
+            Monto: montoArs, Medio: medio, MEP_Dia: mepDia, Monto_USD: montoUsd
+          });
+          queue.push({
+            type: 'append', sheet: 'Ingresos',
+            row: [idInc, fecha, 'Inversiones', concepto, montoArs, medio, mepDia, montoUsd]
+          });
+          credited = true;
+        }
+      }
+
+      closeSellModal();
+      saveLocal();
+      renderAll();
+      showToast(credited ? `Venta guardada y acreditada en Caja` : 'Venta registrada en Cartera');
       if (navigator.onLine && cfg.url) syncNow(true);
     });
 
@@ -2892,12 +3102,16 @@
                 <strong style="font-size:13px;">${fmtMoney(val, mon)}</strong>
                 <div class="item-sub" style="color:${diff >= 0 ? '#34d399' : '#fda4af'};">${diff >= 0 ? '+' : ''}${pct}%</div>
               </div>
+              <button class="btn btn-sm btn-green" data-sell-inv="${escHtml(inv.ID_Inversion)}" type="button" title="Vender / Tomar ganancias">Vender</button>
               <button class="btn-icon del" data-del-inv="${escHtml(inv.ID_Inversion)}" type="button" title="Borrar">🗑️</button>
             </div>
           </div>
         `;
       }).join('') || '<div class="item-sub">Sin operaciones registradas.</div>';
 
+      invEl.querySelectorAll('[data-sell-inv]').forEach(btn => {
+        btn.addEventListener('click', () => openSellModal(btn.getAttribute('data-sell-inv')));
+      });
       invEl.querySelectorAll('[data-del-inv]').forEach(btn => {
         btn.addEventListener('click', () => deleteRecord('Inversiones', 'ID_Inversion', btn.getAttribute('data-del-inv'), 'esta operación'));
       });
