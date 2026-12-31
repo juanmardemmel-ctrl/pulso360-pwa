@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulso360-pwa-v8';
+const CACHE_NAME = 'pulso360-pwa-v10';
 const ASSETS = [
   './',
   './index.html',
