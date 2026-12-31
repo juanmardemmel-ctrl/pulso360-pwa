@@ -317,10 +317,26 @@
     .timer-val { font-family: monospace; font-size: 18px; font-weight: 700; color: #34d399; }
     .desk-grid { display: block; }
     .desk-col { min-width: 0; }
+    .mode-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+      background: var(--card-alt); border: 1px solid var(--border); border-radius: 12px; padding: 4px;
+    }
+    .mode-btn {
+      border: none; border-radius: 9px; padding: 9px 10px; font-size: 13px; font-weight: 700;
+      cursor: pointer; background: transparent; color: var(--muted); transition: all .15s;
+    }
+    .mode-btn.active-exp { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+    .mode-btn.active-inc { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .caja-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;
+    }
+    @media (max-width: 520px) {
+      .caja-strip { grid-template-columns: 1fr; gap: 8px; }
+    }
     @media (min-width: 960px) {
       .header-inner { max-width: 1380px; padding: 0 8px; }
       main { max-width: 1380px; padding: 20px 24px; }
-      .kpi-grid { grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 18px; }
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
       .kpi-wide { grid-column: auto; }
       .kpi-val { font-size: 22px; }
       .desk-grid {
@@ -366,30 +382,35 @@
         <select id="resMonthSel" style="flex:1;min-width:160px;"></select>
       </div>
       <div class="kpi-grid">
+        <div class="kpi" style="border-color:rgba(212,175,55,0.4);">
+          <div class="kpi-label">Caja Disponible</div>
+          <div class="kpi-val" id="kpiCaja">$0</div>
+          <div class="kpi-sub" id="kpiCajaSub">Ingresos − Gastos</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Ingresos</div>
+          <div class="kpi-val" id="kpiIngresos" style="color:#34d399;">$0</div>
+          <div class="kpi-sub" id="kpiIngresosSub">0 ingresos</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Gastos Totales</div>
+          <div class="kpi-val" id="kpiGastos" style="color:#fda4af;">$0</div>
+          <div class="kpi-sub" id="kpiGastosSub">0 movimientos</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Cartera de Inversiones</div>
+          <div class="kpi-val" id="kpiInv">$0</div>
+          <div class="kpi-sub" id="kpiInvGain">Resultado: $0 (0%)</div>
+        </div>
         <div class="kpi">
           <div class="kpi-label">Volumen Gym</div>
           <div class="kpi-val" id="kpiGym">0 kg</div>
           <div class="kpi-sub" id="kpiGymSub">0 registros</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Gastos Totales</div>
-          <div class="kpi-val" id="kpiGastos">$0</div>
-          <div class="kpi-sub" id="kpiGastosSub">0 movimientos</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Agenda Pendiente</div>
-          <div class="kpi-val" id="kpiAgenda">0</div>
-          <div class="kpi-sub">eventos activos</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Hábitos Hoy</div>
+          <div class="kpi-label">Hábitos y Agenda</div>
           <div class="kpi-val" id="kpiHabitos">0 / 0</div>
-          <div class="kpi-sub">cumplidos hoy</div>
-        </div>
-        <div class="kpi kpi-wide">
-          <div class="kpi-label">Cartera de Inversiones</div>
-          <div class="kpi-val" id="kpiInv">$0</div>
-          <div class="kpi-sub" id="kpiInvGain">Resultado: $0 (0%)</div>
+          <div class="kpi-sub">Agenda pendiente: <strong id="kpiAgenda" style="color:#f8fafc;">0</strong></div>
         </div>
       </div>
 
@@ -397,6 +418,7 @@
         <div class="desk-col">
       <div class="card">
         <h2>Gastos por Categoría y Presupuesto</h2>
+        <div id="budgetSummaryBox"></div>
         <div id="catBars"></div>
         <details class="manual-box">
           <summary>Configurar presupuesto mensual por categoría <span>▾</span></summary>
@@ -511,10 +533,34 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: GASTOS ==================== -->
+    <!-- ==================== TAB 3: FINANZAS (GASTOS E INGRESOS) ==================== -->
     <section id="tab-gastos" class="tab-panel">
+      <div class="caja-strip">
+        <div class="kpi">
+          <div class="kpi-label">Ingresos (<span id="finPerLabel">Período</span>)</div>
+          <div class="kpi-val" id="finIngVal" style="color:#34d399;">$0</div>
+          <div class="kpi-sub" id="finIngSub">0 ingresos</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Gastos</div>
+          <div class="kpi-val" id="finGasVal" style="color:#fda4af;">$0</div>
+          <div class="kpi-sub" id="finGasSub">0 gastos</div>
+        </div>
+        <div class="kpi" style="border-color:rgba(212,175,55,0.45);">
+          <div class="kpi-label">Te queda en caja</div>
+          <div class="kpi-val" id="finCajaVal">$0</div>
+          <div class="kpi-sub" id="finCajaSub">Ingresos − Gastos</div>
+        </div>
+      </div>
+
       <div class="desk-grid">
         <div class="desk-col">
+      <div class="mode-switch">
+        <button id="btnModeGasto" class="mode-btn active-exp" type="button">💸 Registrar Gasto</button>
+        <button id="btnModeIngreso" class="mode-btn" type="button">💵 Registrar Ingreso</button>
+      </div>
+
+      <div id="gastoPanel">
       <div class="card">
         <h2>Escanear Ticket con Gemini IA</h2>
         <p class="item-sub" style="margin-bottom:8px;">Sacá foto al ticket (con señal) para autocompletar el gasto.</p>
@@ -562,9 +608,50 @@
           <button id="btnExpSubmit" class="btn btn-block" type="submit">+ Guardar Gasto</button>
         </form>
       </div>
+      </div>
+
+      <div id="ingresoPanel" class="hidden">
+      <div class="card">
+        <h2 id="incFormTitle">Registrar Ingreso</h2>
+        <div id="incEditBanner" class="edit-banner hidden">
+          <span>Editando ingreso</span>
+          <button id="btnCancelIncEdit" class="btn btn-sm btn-secondary" type="button">Cancelar</button>
+        </div>
+        <form id="formIngreso">
+          <label for="incFecha">Fecha</label>
+          <input id="incFecha" type="date" required />
+
+          <label>Categoría</label>
+          <div id="incCatChips" class="chip-group"></div>
+
+          <label for="incConcepto">Concepto</label>
+          <input id="incConcepto" type="text" required placeholder="Ej. Sueldo mensual / Honorarios / Venta" />
+
+          <label for="incMonto">Monto ($)</label>
+          <input id="incMonto" type="number" min="0.01" step="any" required placeholder="500000" />
+
+          <label>Cuenta / Medio</label>
+          <div id="incMedioChips" class="chip-group"></div>
+
+          <label for="incMep">Dólar MEP del ingreso ($ — auto, editable)</label>
+          <input id="incMep" type="number" min="0" step="any" placeholder="Se completa con MEP actual" />
+
+          <div class="preview-box" style="flex-wrap:wrap;gap:6px;">
+            <span>Ingreso: <strong id="incAmtPrev" style="color:#34d399;">$0</strong></span>
+            <span style="color:#22d3ee;">Real: <strong id="incUsdPrev">US$0</strong></span>
+          </div>
+          <button id="btnIncSubmit" class="btn btn-green btn-block" type="submit">+ Guardar Ingreso</button>
+        </form>
+      </div>
+      </div>
 
         </div>
         <div class="desk-col">
+      <div class="card">
+        <h3>Presupuesto del Mes</h3>
+        <div id="finBudgetBox"></div>
+      </div>
+
       <div class="card">
         <h3>Proyección de Cuotas (Tarjeta)</h3>
         <div id="cuotasProjSub" class="item-sub" style="margin-bottom:8px;">Compromisos mensuales por compras en cuotas</div>
@@ -572,10 +659,15 @@
       </div>
 
       <div class="card">
-        <h3>Últimos Gastos</h3>
+        <h3>Movimientos (Gastos e Ingresos)</h3>
         <div class="filter-bar">
-          <select id="gasMonthSel" style="flex:0 0 135px;"></select>
-          <input id="gasSearch" type="search" placeholder="Buscar comercio o categoría..." style="flex:1;min-width:140px;" />
+          <select id="gasMonthSel" style="flex:0 0 130px;"></select>
+          <select id="gasTypeSel" style="flex:0 0 105px;">
+            <option value="ALL">Todos</option>
+            <option value="GASTO">Gastos</option>
+            <option value="INGRESO">Ingresos</option>
+          </select>
+          <input id="gasSearch" type="search" placeholder="Buscar concepto o categoría..." style="flex:1;min-width:130px;" />
         </div>
         <div id="listGastos"></div>
       </div>
@@ -799,7 +891,7 @@
     </div>
     <button class="drawer-item active" data-tab="resumen" data-label="Resumen" type="button">📊 Resumen</button>
     <button class="drawer-item" data-tab="gym" data-label="Gimnasio" type="button">🏋️ Gimnasio</button>
-    <button class="drawer-item" data-tab="gastos" data-label="Gastos" type="button">💸 Gastos</button>
+    <button class="drawer-item" data-tab="gastos" data-label="Finanzas" type="button">💰 Finanzas</button>
     <button class="drawer-item" data-tab="agenda" data-label="Agenda" type="button">📅 Agenda</button>
     <button class="drawer-item" data-tab="habitos" data-label="Hábitos" type="button">✅ Hábitos</button>
     <button class="drawer-item" data-tab="inv" data-label="Inversiones" type="button">📈 Inversiones</button>
@@ -830,6 +922,8 @@
     const MUSCLES = ['Pecho', 'Espalda', 'Piernas', 'Hombros', 'Brazos', 'Core', 'Cardio'];
     const CATS = ['Alimentación', 'Gimnasio y Salud', 'Transporte', 'Servicios y Hogar', 'Ocio'];
     const MEDIOS = ['Transferencia', 'Débito', 'Crédito', 'Efectivo'];
+    const INC_CATS = ['Sueldo', 'Honorarios', 'Ventas', 'Inversiones', 'Extra / Regalo', 'Otros'];
+    const INC_MEDIOS = ['Transferencia', 'Efectivo', 'Mercado Pago', 'Banco'];
     const CUOTAS = ['1', '3', '6', '9', '12', '18'];
     const PRIOS = ['Alta', 'Media', 'Baja'];
 
@@ -896,12 +990,17 @@
     let selCuotas = '3';
     let selPrio = 'Media';
 
+    let selIncCat = 'Sueldo';
+    let selIncMedio = 'Transferencia';
+    let selGasType = 'ALL';
     let editingGymId = null;
     let editingExpId = null;
+    let editingIncId = null;
 
     const emptyData = {
       Entrenamientos: [],
       Gastos: [],
+      Ingresos: [],
       Agenda: [],
       Habitos: [],
       Registro_Habitos: [],
@@ -909,7 +1008,8 @@
       Inversiones: []
     };
 
-    let data = loadJson(STORE_KEY, emptyData);
+    let data = Object.assign({}, emptyData, loadJson(STORE_KEY, emptyData));
+    if (!Array.isArray(data.Ingresos)) data.Ingresos = [];
     let queue = loadJson(QUEUE_KEY, []);
     let cfg = loadJson(CFG_KEY, { url: '', pin: '' });
 
@@ -1004,6 +1104,15 @@
       return rate > 0 ? (ars / rate) : 0;
     }
 
+    function getIncomeUSD(inc) {
+      const savedUsd = parseNum(inc.Monto_USD);
+      if (savedUsd > 0) return savedUsd;
+      const ars = parseNum(inc.Monto);
+      const savedMep = parseNum(inc.MEP_Dia);
+      const rate = savedMep > 0 ? savedMep : (Number(mepState.rate) || 0);
+      return rate > 0 ? ars / rate : 0;
+    }
+
     function fmtUSD(v) {
       const abs = Math.abs(Number(v) || 0);
       const sign = v < 0 ? '-' : '';
@@ -1026,6 +1135,11 @@
       if (expMepEl && !editingExpId && !expMepEl.value && mepState.rate > 0) {
         expMepEl.value = Math.round(mepState.rate * 100) / 100;
         updateExpPreview();
+      }
+      const incMepEl = document.getElementById('incMep');
+      if (incMepEl && !editingIncId && !incMepEl.value && mepState.rate > 0) {
+        incMepEl.value = Math.round(mepState.rate * 100) / 100;
+        updateIncPreview();
       }
     }
 
@@ -1106,6 +1220,8 @@
       renderChips('expCatChips', CATS, selCat, (v) => { selCat = v; refreshAllChips(); });
       renderChips('expMedioChips', MEDIOS, selMedio, (v) => { selMedio = v; refreshAllChips(); updateExpPreview(); });
       renderChips('expCuotasChips', CUOTAS, selCuotas, (v) => { selCuotas = v; refreshAllChips(); updateExpPreview(); });
+      renderChips('incCatChips', INC_CATS, selIncCat, (v) => { selIncCat = v; refreshAllChips(); });
+      renderChips('incMedioChips', INC_MEDIOS, selIncMedio, (v) => { selIncMedio = v; refreshAllChips(); });
       renderChips('agPrioChips', PRIOS, selPrio, (v) => { selPrio = v; refreshAllChips(); });
     }
 
@@ -1155,7 +1271,7 @@
           return;
         }
         queue = queue.slice(opsToSend.length);
-        if (json.state) data = json.state;
+        if (json.state) data = Object.assign({}, emptyData, json.state);
         saveLocal();
         renderAll();
         if (!silent) showToast('Sincronizado con Google Sheets');
@@ -1463,6 +1579,82 @@
       if (navigator.onLine && cfg.url) syncNow(true);
     });
 
+    // ==================== MODO GASTO / INGRESO + FORMULARIO INGRESOS ====================
+    function setFinMode(mode) {
+      const isInc = mode === 'ingreso';
+      document.getElementById('gastoPanel').classList.toggle('hidden', isInc);
+      document.getElementById('ingresoPanel').classList.toggle('hidden', !isInc);
+      document.getElementById('btnModeGasto').className = 'mode-btn' + (isInc ? '' : ' active-exp');
+      document.getElementById('btnModeIngreso').className = 'mode-btn' + (isInc ? ' active-inc' : '');
+    }
+    document.getElementById('btnModeGasto').addEventListener('click', () => setFinMode('gasto'));
+    document.getElementById('btnModeIngreso').addEventListener('click', () => setFinMode('ingreso'));
+
+    function updateIncPreview() {
+      const monto = Number(document.getElementById('incMonto').value) || 0;
+      const mepVal = Number(document.getElementById('incMep').value) || Number(mepState.rate) || 0;
+      const usdAmt = mepVal > 0 ? monto / mepVal : 0;
+      document.getElementById('incAmtPrev').textContent = fmtARS(monto);
+      document.getElementById('incUsdPrev').textContent = fmtUSD(usdAmt);
+    }
+    ['incMonto', 'incMep'].forEach(id => document.getElementById(id).addEventListener('input', updateIncPreview));
+
+    function cancelIncEdit() {
+      editingIncId = null;
+      document.getElementById('incEditBanner').classList.add('hidden');
+      document.getElementById('incFormTitle').textContent = 'Registrar Ingreso';
+      document.getElementById('btnIncSubmit').textContent = '+ Guardar Ingreso';
+      document.getElementById('incConcepto').value = '';
+      document.getElementById('incMonto').value = '';
+      document.getElementById('incMep').value = mepState.rate > 0 ? Math.round(mepState.rate * 100) / 100 : '';
+      document.getElementById('incFecha').value = todayISO();
+      updateIncPreview();
+    }
+    document.getElementById('btnCancelIncEdit').addEventListener('click', cancelIncEdit);
+
+    document.getElementById('formIngreso').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fecha = document.getElementById('incFecha').value || todayISO();
+      const concepto = document.getElementById('incConcepto').value.trim();
+      const monto = Math.round(Number(document.getElementById('incMonto').value) || 0);
+      if (!concepto || monto <= 0) return;
+
+      const mepDia = Math.round((Number(document.getElementById('incMep').value) || Number(mepState.rate) || 0) * 100) / 100;
+      const montoUsd = mepDia > 0 ? Math.round((monto / mepDia) * 100) / 100 : 0;
+      if (!Array.isArray(data.Ingresos)) data.Ingresos = [];
+
+      if (editingIncId) {
+        const idx = data.Ingresos.findIndex(x => x.ID_Ingreso === editingIncId);
+        const rowObj = {
+          ID_Ingreso: editingIncId, Fecha: fecha, Categoria: selIncCat, Concepto: concepto,
+          Monto: monto, Medio: selIncMedio, MEP_Dia: mepDia, Monto_USD: montoUsd
+        };
+        if (idx !== -1) data.Ingresos[idx] = rowObj;
+        queue.push({
+          type: 'update_row', sheet: 'Ingresos', id: editingIncId,
+          row: [editingIncId, fecha, selIncCat, concepto, monto, selIncMedio, mepDia, montoUsd]
+        });
+        cancelIncEdit();
+        saveLocal(); renderAll(); showToast('Ingreso actualizado');
+      } else {
+        const id = genId('ING');
+        data.Ingresos.push({
+          ID_Ingreso: id, Fecha: fecha, Categoria: selIncCat, Concepto: concepto,
+          Monto: monto, Medio: selIncMedio, MEP_Dia: mepDia, Monto_USD: montoUsd
+        });
+        queue.push({
+          type: 'append', sheet: 'Ingresos',
+          row: [id, fecha, selIncCat, concepto, monto, selIncMedio, mepDia, montoUsd]
+        });
+        document.getElementById('incConcepto').value = '';
+        document.getElementById('incMonto').value = '';
+        document.getElementById('incMep').value = mepState.rate > 0 ? Math.round(mepState.rate * 100) / 100 : '';
+        updateIncPreview();
+        saveLocal(); renderAll(); showToast('Ingreso guardado');
+      }
+      if (navigator.onLine && cfg.url) syncNow(true);
+    });
+
     // ==================== AGENDA ====================
     document.getElementById('formAgenda').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1574,7 +1766,7 @@
         if (!json.ok) {
           showToast('Error: ' + (json.error || 'No se pudo actualizar'));
         } else {
-          if (json.state) data = json.state;
+          if (json.state) data = Object.assign({}, emptyData, json.state);
           saveLocal();
           renderAll();
           const u = json.summary ? json.summary.updated : 0;
@@ -2149,6 +2341,7 @@
     function refreshMonthSelectors() {
       const set = new Set([todayISO().slice(0, 7)]);
       data.Gastos.forEach(g => { const m = String(g.Fecha || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set.add(m); });
+      (data.Ingresos || []).forEach(inc => { const m = String(inc.Fecha || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set.add(m); });
       data.Entrenamientos.forEach(x => { const m = String(x.Fecha || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) set.add(m); });
       const months = Array.from(set).sort().reverse();
       const opts = '<option value="ALL">Todo el historial</option>' +
@@ -2168,6 +2361,7 @@
 
     document.getElementById('resMonthSel').addEventListener('change', (e) => { selResMonth = e.target.value; renderAll(); });
     document.getElementById('gasMonthSel').addEventListener('change', (e) => { selGasMonth = e.target.value; renderAll(); });
+    document.getElementById('gasTypeSel').addEventListener('change', (e) => { selGasType = e.target.value; renderAll(); });
     document.getElementById('gasSearch').addEventListener('input', renderAll);
     document.getElementById('gymSearch').addEventListener('input', renderAll);
 
@@ -2232,9 +2426,13 @@
       const gymRes = selResMonth === 'ALL'
         ? data.Entrenamientos
         : data.Entrenamientos.filter(x => String(x.Fecha || '').startsWith(selResMonth));
+      const allIng = Array.isArray(data.Ingresos) ? data.Ingresos : [];
       const gasRes = selResMonth === 'ALL'
         ? data.Gastos
         : data.Gastos.filter(x => String(x.Fecha || '').startsWith(selResMonth));
+      const ingRes = selResMonth === 'ALL'
+        ? allIng
+        : allIng.filter(x => String(x.Fecha || '').startsWith(selResMonth));
 
       // KPIs
       const totVol = gymRes.reduce((a, x) => a + parseNum(x.Volumen_Total), 0);
@@ -2242,6 +2440,7 @@
       document.getElementById('kpiGymSub').textContent = `${gymRes.length} reg. (${fmtMonthLabel(selResMonth)})`;
 
       const curYear = todayISO().slice(0, 4);
+      const curYM = todayISO().slice(0, 7);
       const totGasArs = gasRes.reduce((a, x) => a + parseNum(x.Monto_Final || x.Monto), 0);
       const totGasUsd = gasRes.reduce((a, x) => a + getExpenseUSD(x), 0);
       const yearGasUsd = data.Gastos
@@ -2249,6 +2448,94 @@
         .reduce((a, x) => a + getExpenseUSD(x), 0);
       document.getElementById('kpiGastos').textContent = displayCurrency === 'USD' ? fmtUSD(totGasUsd) : fmtARS(totGasArs);
       document.getElementById('kpiGastosSub').textContent = `${curYear} real: ${fmtUSD(yearGasUsd)} · ${gasRes.length} mov.`;
+
+      const totIngArs = ingRes.reduce((a, x) => a + parseNum(x.Monto), 0);
+      const totIngUsd = ingRes.reduce((a, x) => a + getIncomeUSD(x), 0);
+      const yearIngUsd = allIng
+        .filter(x => String(x.Fecha || '').startsWith(curYear))
+        .reduce((a, x) => a + getIncomeUSD(x), 0);
+      document.getElementById('kpiIngresos').textContent = displayCurrency === 'USD' ? fmtUSD(totIngUsd) : fmtARS(totIngArs);
+      document.getElementById('kpiIngresosSub').textContent = `${curYear} real: ${fmtUSD(yearIngUsd)} · ${ingRes.length} mov.`;
+
+      const cajaArs = totIngArs - totGasArs;
+      const cajaUsd = totIngUsd - totGasUsd;
+      const kpiCajaEl = document.getElementById('kpiCaja');
+      kpiCajaEl.textContent = displayCurrency === 'USD' ? `${cajaUsd < 0 ? '-' : ''}${fmtUSD(Math.abs(cajaUsd))}` : `${cajaArs < 0 ? '-' : ''}${fmtARS(Math.abs(cajaArs))}`;
+      kpiCajaEl.style.color = cajaArs >= 0 ? '#f5df98' : '#fda4af';
+      const savePct = totIngArs > 0 ? Math.round((cajaArs / totIngArs) * 100) : null;
+      document.getElementById('kpiCajaSub').textContent = savePct !== null
+        ? `Ahorro neto: ${savePct}% (${fmtMonthLabel(selResMonth)})`
+        : `Cargá tus ingresos en Finanzas`;
+
+      // Presupuesto total restante (mes seleccionado o mes actual)
+      const totalBudgetArs = CATS.reduce((a, c) => a + (Number(budgets[c]) || 0), 0);
+      const budTargetYM = selResMonth !== 'ALL' ? selResMonth : curYM;
+      const budSpentArs = data.Gastos
+        .filter(x => String(x.Fecha || '').startsWith(budTargetYM))
+        .reduce((a, x) => a + parseNum(x.Monto_Final || x.Monto), 0);
+      const budRemArs = totalBudgetArs - budSpentArs;
+      const budPct = totalBudgetArs > 0 ? Math.round((budSpentArs / totalBudgetArs) * 100) : 0;
+      const budCls = budPct >= 100 ? 'red' : (budPct >= 75 ? 'amber' : 'green');
+      const budHtml = totalBudgetArs > 0 ? `
+        <div class="preview-box" style="flex-direction:column;align-items:stretch;gap:6px;margin-top:0;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;color:#cbd5e1;">Presupuesto ${fmtMonthLabel(budTargetYM)}</span>
+            <strong style="color:${budRemArs >= 0 ? '#34d399' : '#fda4af'};font-size:13.5px;">
+              ${budRemArs >= 0 ? 'Te quedan ' + fmtMoney(budRemArs, 'ARS') : 'Excedido ' + fmtMoney(Math.abs(budRemArs), 'ARS')}
+            </strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill ${budCls}" style="width:${Math.min(100, Math.max(4, budPct))}%"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#8b95a7;">
+            <span>Gastado: ${fmtMoney(budSpentArs, 'ARS')} (${budPct}%)</span>
+            <span>Tope: ${fmtMoney(totalBudgetArs, 'ARS')}</span>
+          </div>
+        </div>
+      ` : `<div class="item-sub" style="margin-bottom:10px;">Definí tu presupuesto mensual abajo para ver cuánto te queda libre cada mes.</div>`;
+      const budSumEl = document.getElementById('budgetSummaryBox');
+      if (budSumEl) budSumEl.innerHTML = budHtml;
+
+      // Finanzas tab: Caja strip + Presupuesto del mes
+      const finGasList = selGasMonth === 'ALL' ? data.Gastos : data.Gastos.filter(x => String(x.Fecha || '').startsWith(selGasMonth));
+      const finIngList = selGasMonth === 'ALL' ? allIng : allIng.filter(x => String(x.Fecha || '').startsWith(selGasMonth));
+      const fGasArs = finGasList.reduce((a, x) => a + parseNum(x.Monto_Final || x.Monto), 0);
+      const fGasUsd = finGasList.reduce((a, x) => a + getExpenseUSD(x), 0);
+      const fIngArs = finIngList.reduce((a, x) => a + parseNum(x.Monto), 0);
+      const fIngUsd = finIngList.reduce((a, x) => a + getIncomeUSD(x), 0);
+      const fCajaArs = fIngArs - fGasArs;
+      const fCajaUsd = fIngUsd - fGasUsd;
+      document.getElementById('finPerLabel').textContent = fmtMonthLabel(selGasMonth);
+      document.getElementById('finIngVal').textContent = displayCurrency === 'USD' ? fmtUSD(fIngUsd) : fmtARS(fIngArs);
+      document.getElementById('finIngSub').textContent = `${finIngList.length} ${finIngList.length === 1 ? 'ingreso' : 'ingresos'}`;
+      document.getElementById('finGasVal').textContent = displayCurrency === 'USD' ? fmtUSD(fGasUsd) : fmtARS(fGasArs);
+      document.getElementById('finGasSub').textContent = `${finGasList.length} ${finGasList.length === 1 ? 'gasto' : 'gastos'}`;
+      const fCajaEl = document.getElementById('finCajaVal');
+      fCajaEl.textContent = displayCurrency === 'USD' ? `${fCajaUsd < 0 ? '-' : ''}${fmtUSD(Math.abs(fCajaUsd))}` : `${fCajaArs < 0 ? '-' : ''}${fmtARS(Math.abs(fCajaArs))}`;
+      fCajaEl.style.color = fCajaArs >= 0 ? '#f5df98' : '#fda4af';
+      const fSavePct = fIngArs > 0 ? Math.round((fCajaArs / fIngArs) * 100) : null;
+      document.getElementById('finCajaSub').textContent = fSavePct !== null
+        ? `Te queda el ${fSavePct}% de tus ingresos`
+        : 'Ingresos − Gastos';
+
+      const finBudYM = selGasMonth !== 'ALL' ? selGasMonth : curYM;
+      const finBudSpent = data.Gastos
+        .filter(x => String(x.Fecha || '').startsWith(finBudYM))
+        .reduce((a, x) => a + parseNum(x.Monto_Final || x.Monto), 0);
+      const finBudRem = totalBudgetArs - finBudSpent;
+      const finBudPct = totalBudgetArs > 0 ? Math.round((finBudSpent / totalBudgetArs) * 100) : 0;
+      const finBudCls = finBudPct >= 100 ? 'red' : (finBudPct >= 75 ? 'amber' : 'green');
+      const finBudEl = document.getElementById('finBudgetBox');
+      if (finBudEl) {
+        finBudEl.innerHTML = totalBudgetArs > 0 ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:12.5px;color:#cbd5e1;">${fmtMonthLabel(finBudYM)} (${finBudPct}% usado)</span>
+            <strong style="color:${finBudRem >= 0 ? '#34d399' : '#fda4af'};font-size:14px;">
+              ${finBudRem >= 0 ? 'Quedan ' + fmtMoney(finBudRem, 'ARS') : 'Excedido ' + fmtMoney(Math.abs(finBudRem), 'ARS')}
+            </strong>
+          </div>
+          <div class="bar-track" style="height:10px;margin-bottom:6px;"><div class="bar-fill ${finBudCls}" style="width:${Math.min(100, Math.max(4, finBudPct))}%"></div></div>
+          <div class="item-sub">Gastado: ${fmtMoney(finBudSpent, 'ARS')} de ${fmtMoney(totalBudgetArs, 'ARS')} · Editá topes en <strong>Resumen</strong>.</div>
+        ` : '<div class="item-sub">Todavía no configuraste topes mensuales. Podés definirlos en <strong>Resumen → Configurar presupuesto mensual</strong>.</div>';
+      }
 
       const pendAg = data.Agenda.filter(x => String(x.Estado).trim() !== 'Completado');
       document.getElementById('kpiAgenda').textContent = pendAg.length;
@@ -2392,17 +2679,47 @@
         btn.addEventListener('click', () => deleteRecord('Entrenamientos', 'ID_Entrenamiento', btn.getAttribute('data-del-gym'), 'este entrenamiento'));
       });
 
-      // Lista Gastos (con editar y borrar)
+      // Lista Movimientos (Gastos e Ingresos con editar y borrar)
       const gasEl = document.getElementById('listGastos');
       const qGas = (document.getElementById('gasSearch') ? document.getElementById('gasSearch').value : '').trim().toLowerCase();
-      const gasFiltered = data.Gastos.slice().reverse().filter(g => {
-        if (selGasMonth !== 'ALL' && !String(g.Fecha || '').startsWith(selGasMonth)) return false;
+      const movs = [];
+      if (selGasType !== 'INGRESO') {
+        data.Gastos.forEach((g, idx) => movs.push({ kind: 'GASTO', fecha: String(g.Fecha || ''), idx, raw: g }));
+      }
+      if (selGasType !== 'GASTO') {
+        (data.Ingresos || []).forEach((inc, idx) => movs.push({ kind: 'INGRESO', fecha: String(inc.Fecha || ''), idx, raw: inc }));
+      }
+      const movFiltered = movs.filter(m => {
+        if (selGasMonth !== 'ALL' && !m.fecha.startsWith(selGasMonth)) return false;
         if (!qGas) return true;
-        return String(g.Concepto || '').toLowerCase().includes(qGas)
-          || String(g.Categoria || '').toLowerCase().includes(qGas)
-          || String(g.Medio_Pago || '').toLowerCase().includes(qGas);
-      }).slice(0, 25);
-      gasEl.innerHTML = gasFiltered.map(g => {
+        const r = m.raw;
+        return String(r.Concepto || '').toLowerCase().includes(qGas)
+          || String(r.Categoria || '').toLowerCase().includes(qGas)
+          || String(r.Medio_Pago || r.Medio || '').toLowerCase().includes(qGas);
+      }).sort((a, b) => (b.fecha.localeCompare(a.fecha) || (b.idx - a.idx))).slice(0, 30);
+
+      gasEl.innerHTML = movFiltered.map(m => {
+        if (m.kind === 'INGRESO') {
+          const inc = m.raw;
+          const usdHist = getIncomeUSD(inc);
+          const mepSaved = parseNum(inc.MEP_Dia);
+          const usdTag = mepSaved > 0 ? ` · ${fmtUSD(usdHist)}` : '';
+          const mainAmt = displayCurrency === 'USD' ? fmtUSD(usdHist) : fmtARS(parseNum(inc.Monto));
+          return `
+            <div class="item-row">
+              <div class="item-main">
+                <div class="item-title"><span class="badge badge-green">${escHtml(inc.Categoria)}</span>${escHtml(inc.Concepto)}</div>
+                <div class="item-sub">${escHtml(inc.Fecha)} · ${escHtml(inc.Medio || 'Transferencia')}${displayCurrency === 'ARS' ? usdTag : ''}</div>
+              </div>
+              <div class="item-right">
+                <strong style="color:#34d399;font-size:13px;">+${mainAmt}</strong>
+                <button class="btn-icon" data-edit-inc="${escHtml(inc.ID_Ingreso)}" type="button" title="Editar">✏️</button>
+                <button class="btn-icon del" data-del-inc="${escHtml(inc.ID_Ingreso)}" type="button" title="Borrar">🗑️</button>
+              </div>
+            </div>
+          `;
+        }
+        const g = m.raw;
         const cuotas = parseNum(g.Cantidad_Cuotas);
         const cuotasTxt = cuotas > 1 ? ` · ${cuotas} cuotas de ${fmtMoney(parseNum(g.Valor_Cuota), 'ARS')}` : '';
         const usdHist = getExpenseUSD(g);
@@ -2416,19 +2733,20 @@
               <div class="item-sub">${escHtml(g.Fecha)} · ${escHtml(g.Medio_Pago)}${cuotasTxt}${displayCurrency === 'ARS' ? usdTag : ''}</div>
             </div>
             <div class="item-right">
-              <strong style="color:#fda4af;font-size:13px;">${mainAmt}</strong>
+              <strong style="color:#fda4af;font-size:13px;">-${mainAmt}</strong>
               <button class="btn-icon" data-edit-gas="${escHtml(g.ID_Gasto)}" type="button" title="Editar">✏️</button>
               <button class="btn-icon del" data-del-gas="${escHtml(g.ID_Gasto)}" type="button" title="Borrar">🗑️</button>
             </div>
           </div>
         `;
-      }).join('') || '<div class="item-sub">Sin gastos cargados.</div>';
+      }).join('') || '<div class="item-sub">Sin movimientos cargados en este período.</div>';
 
       gasEl.querySelectorAll('[data-edit-gas]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-edit-gas');
           const row = data.Gastos.find(x => x.ID_Gasto === id);
           if (!row) return;
+          setFinMode('gasto');
           editingExpId = id;
           document.getElementById('expEditBanner').classList.remove('hidden');
           document.getElementById('expFormTitle').textContent = 'Editar Gasto';
@@ -2449,6 +2767,30 @@
       });
       gasEl.querySelectorAll('[data-del-gas]').forEach(btn => {
         btn.addEventListener('click', () => deleteRecord('Gastos', 'ID_Gasto', btn.getAttribute('data-del-gas'), 'este gasto'));
+      });
+      gasEl.querySelectorAll('[data-edit-inc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-edit-inc');
+          const row = (data.Ingresos || []).find(x => x.ID_Ingreso === id);
+          if (!row) return;
+          setFinMode('ingreso');
+          editingIncId = id;
+          document.getElementById('incEditBanner').classList.remove('hidden');
+          document.getElementById('incFormTitle').textContent = 'Editar Ingreso';
+          document.getElementById('btnIncSubmit').textContent = 'Guardar Cambios';
+          document.getElementById('incFecha').value = String(row.Fecha || todayISO()).slice(0, 10);
+          document.getElementById('incConcepto').value = row.Concepto || '';
+          document.getElementById('incMonto').value = Math.round(parseNum(row.Monto)) || 0;
+          document.getElementById('incMep').value = parseNum(row.MEP_Dia) || (mepState.rate > 0 ? Math.round(mepState.rate * 100) / 100 : '');
+          if (INC_CATS.includes(row.Categoria)) selIncCat = row.Categoria;
+          if (INC_MEDIOS.includes(row.Medio)) selIncMedio = row.Medio;
+          refreshAllChips();
+          updateIncPreview();
+          document.getElementById('incFormTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+      gasEl.querySelectorAll('[data-del-inc]').forEach(btn => {
+        btn.addEventListener('click', () => deleteRecord('Ingresos', 'ID_Ingreso', btn.getAttribute('data-del-inc'), 'este ingreso'));
       });
 
       // Lista Agenda (con Listo y Borrar)
@@ -2564,12 +2906,13 @@
     // ==================== INICIO Y SERVICE WORKER ====================
     window.addEventListener('DOMContentLoaded', () => {
       const today = todayISO();
-      ['gymFecha', 'expFecha', 'agFecha', 'invFecha'].forEach(id => {
+      ['gymFecha', 'expFecha', 'incFecha', 'agFecha', 'invFecha'].forEach(id => {
         document.getElementById(id).value = today;
       });
       refreshAllChips();
       updateGymPreview();
       updateExpPreview();
+      updateIncPreview();
       drawTimer();
       updateCurrencyUI();
       renderAll();

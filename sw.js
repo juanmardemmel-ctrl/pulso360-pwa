@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jm360-pwa-v13';
+const CACHE_NAME = 'jm360-pwa-v14';
 const ASSETS = [
   './',
   './index.html',
